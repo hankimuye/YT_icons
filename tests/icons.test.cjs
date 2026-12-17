@@ -99,6 +99,64 @@ test('separate collections, name search, Tabler style and pagination',()=>{
   const results=search(L,'','lucide');assert.equal(L.computed.pages.call({results}),18);
   assert.equal(L.computed.items.call({results,page:18}).length,63);
 });
+// Vue render functions exercised without needing the proprietary theme or a browser.
+function vnode(tag,props,children) {
+  if(typeof props==='string'||Array.isArray(props))return {tag,props:{},children:props};
+  return {tag,props:props||{},children:children??[]};
+}
+function nodes(node,predicate) {
+  if(!node||typeof node!=='object')return [];
+  return [...(predicate(node)?[node]:[]),...(Array.isArray(node.children)?node.children.flatMap(n=>nodes(n,predicate)):[])];
+}
+function renderedState(C,extra={}){
+  const state={...C.data(),...extra,$refs:{grid:{scrollTop:400}},$emit:()=>{}};
+  for(const [key,method] of Object.entries(C.methods))state[key]=method.bind(state);
+  for(const [key,method] of Object.entries(C.computed))Object.defineProperty(state,key,{get:method.bind(state)});
+  return state;
+}
+test('compact Tabler picker uses icon-only accessible tiles, style filter and pagination',()=>{
+  const C=component(harness('editor'),'Tabler');
+  const state=renderedState(C,{loaded,loading:false});
+  let v=C.render.call(state,vnode);
+  const tiles=nodes(v,n=>n.props?.class==='yti-tile');
+  assert.equal(tiles.length,96);
+  const tile=tiles[0],label=tile.props.attrs.title;
+  assert.equal(tile.props.attrs['aria-label'],'Select '+label);
+  assert.match(label,/Tabler outline/);
+  assert.equal(tile.children.length,1);
+  assert.equal(tile.children[0].props.class,'yti-preview yti-preview-static');
+  assert.match(tile.children[0].props.style['--yti-preview-url'],/tabler\/outline\//);
+  tile.props.on.focus(); assert.equal(state.activeName,label);
+  tile.props.on.blur({currentTarget:{matches:()=>false}});assert.equal(state.activeName,'');
+  const next=nodes(v,n=>n.tag==='button'&&n.children==='Next')[0];next.props.on.click();
+  assert.equal(state.page,2);assert.equal(state.$refs.grid.scrollTop,0);
+  const search=nodes(v,n=>n.tag==='input'&&n.props.attrs.type==='search')[0];
+  state.$refs.grid.scrollTop=500;search.props.on.input({target:{value:'heart'}});
+  assert.equal(state.page,1);assert.equal(state.$refs.grid.scrollTop,0);
+  const filter=nodes(v,n=>n.tag==='select')[0];
+  filter.props.on.change({target:{value:'tabler-filled'}});
+  assert.equal(state.collection,'tabler-filled');assert(state.results.every(x=>x.collection==='tabler-filled'));
+});
+test('My Icons uses the same tile style and retains labelled editing and upload',()=>{
+  const C=component(harness('editor'),'My Icons');
+  const row={id:'yti-custom-12345678-1234-4123-8123-123456789abc',label:'My icon',keywords:'test'};
+  const state=renderedState(C,{rows:[row],loading:false});
+  const v=C.render.call(state,vnode);
+  const tile=nodes(v,n=>n.props?.class==='yti-tile')[0];
+  assert.equal(tile.props.attrs.title,'My icon');assert.equal(tile.children.length,1);
+  assert.match(tile.children[0].props.attrs['uk-icon'],/ratio: 1.8/);
+  const edit=nodes(v,n=>n.props?.class==='yti-edit')[0];
+  assert.equal(edit.props.attrs['aria-label'],'Edit My icon');
+  edit.props.on.click();assert.equal(state.editing,row.id);
+  assert.equal(nodes(v,n=>n.tag==='input'&&n.props.attrs.type==='file').length,1);
+});
+test('editor stylesheet is scoped and contains responsive grid, larger previews and focus treatment',()=>{
+  const css=fs.readFileSync(path.join(__dirname,'../yt-icons/assets/picker.css'),'utf8');
+  assert.match(css,/grid-template-columns: repeat\(auto-fill, minmax\(68px, 1fr\)\)/);
+  assert.match(css,/\.yti-picker \.yti-tile:focus-visible/);
+  assert.match(css,/width: 36px/);
+  assert.match(css,/mask: var\(--yti-preview-url\)/);
+});
 test('each tab loads only its own index, never Phosphor',async()=>{
   const h=harness('editor');assert.equal(h.requests.length,0);
   const L=component(h),T=component(h,'Tabler');
