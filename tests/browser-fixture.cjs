@@ -27,16 +27,21 @@ document.addEventListener('DOMContentLoaded',()=>{
   handlers.sort((a,b)=>b.priority-a.priority).forEach(({name,cb})=>{
     if(name==='iconsModalTabs'){const next=cb({result});if(next!==undefined)result=next;}
   });
-  const tab=result?.find(x=>x.name==='YT Icons');
+  const tab=result?.find(x=>x.name===(new URL(location.href).searchParams.get('tab')||'Lucide'));
   if(!tab)throw Error('Missing test tab');
   new Vue({render(h){return h(tab.component,{on:{select:id=>document.body.dataset.selected=id}})}}).$mount('#fixture');
 });
-</script><script src="/icons.js" data-yti-context="editor"></script></head><body><main id="fixture"></main></body></html>`;
-const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><script src="/uikit-icons.js"></script><script src="/icons.js" data-yti-context="frontend"></script></head><body><span id="custom" style="color:rgb(120,30,40)" uk-icon="icon: yti-lucide-book-open; ratio:2"></span><span id="native" uk-icon="home"></span></body></html>`;
+</script><script src="/icons.js" data-yti-context="editor" data-yti-endpoint="/ajax" data-yti-nonce="fixture" data-yti-manage="1"></script></head><body><main id="fixture"></main></body></html>`;
+const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><script src="/uikit-icons.js"></script><script src="/icons.js" data-yti-context="frontend" data-yti-endpoint="/ajax"></script></head><body><span id="custom" style="color:rgb(120,30,40)" uk-icon="icon: yti-lucide-book-open; ratio:2"></span><span id="uploaded" uk-icon="yti-custom-12345678-1234-4123-8123-123456789abc"></span><span id="native" uk-icon="home"></span></body></html>`;
 
 (async()=>{
   let browser;
   const server = http.createServer((req,res)=>{
+    if(req.url.startsWith('/ajax')){
+      const row={id:'yti-custom-12345678-1234-4123-8123-123456789abc',label:'My lighthouse',keywords:'coast'};
+      res.writeHead(200,{'Content-Type':'application/json'});
+      return res.end(JSON.stringify({success:true,data:req.method==='POST'?[row]:{svg:'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><g transform="translate(1 1)"><path d="M1 1L12 12L2 10Z"/></g></svg>'}}));
+    }
     if(files[req.url]){
       res.writeHead(200,{'Content-Type':'text/javascript'});
       return res.end(fs.readFileSync(files[req.url]));
@@ -47,7 +52,7 @@ const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><s
       res.writeHead(200,{'Content-Type':p.endsWith('.svg')?'image/svg+xml':'application/json'});return res.end(fs.readFileSync(p));
     }
     if(req.url==='/favicon.ico'){res.writeHead(204);return res.end();}
-    res.writeHead(200,{'Content-Type':'text/html'});res.end(req.url==='/editor'?editor:frontend);
+    res.writeHead(200,{'Content-Type':'text/html'});res.end(req.url.startsWith('/editor')?editor:frontend);
   });
   try {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -57,24 +62,26 @@ const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><s
     const errors=[];
     page.on('pageerror',error=>errors.push(String(error)));
     await page.goto(base+'/editor');
-    await page.getByText('17830 icons').waitFor();
-    assert.equal(await page.getByRole('button',{name:'Select Lighthouse'}).count(),1);
+    await page.getByText('1695 icons').waitFor();
     await page.getByRole('searchbox').fill('book open');
     await page.getByRole('button',{name:'Select book open (Lucide)',exact:true}).click();
     await page.waitForFunction(()=>document.body.dataset.selected==='yti-lucide-book-open');
-    await page.getByRole('combobox',{name:'Icon collection'}).selectOption('tabler-filled');
+    await page.goto(base+'/editor?tab=Tabler');
+    await page.getByText('7059 icons').waitFor();
+    await page.getByRole('combobox',{name:'Icon style'}).selectOption('tabler-filled');
     await page.getByRole('searchbox').fill('heart');
     await page.getByRole('button',{name:'Select heart (Tabler filled)',exact:true}).click();
     await page.waitForFunction(()=>document.body.dataset.selected==='yti-tabler-filled-heart');
-    await page.getByRole('combobox',{name:'Icon collection'}).selectOption('phosphor-duotone');
-    await page.getByRole('searchbox').fill('heart');
-    await page.getByRole('button',{name:'Select heart (Phosphor duotone)',exact:true}).click();
-    await page.waitForFunction(()=>document.body.dataset.selected==='yti-phosphor-duotone-heart');
     await page.getByRole('searchbox').fill('impossible');
     assert.equal(await page.getByText('No matching icons.').count(),1);
+    await page.goto(base+'/editor?tab=My%20Icons');
+    await page.getByRole('button',{name:'Select My lighthouse'}).click();
+    await page.waitForFunction(()=>document.body.dataset.selected==='yti-custom-12345678-1234-4123-8123-123456789abc');
+    await page.locator('button[aria-label="Select My lighthouse"] svg').waitFor();
     await page.goto(base+'/frontend');
     await page.locator('#custom svg').waitFor();
     await page.locator('#native svg').waitFor();
+    await page.locator('#uploaded svg g path').waitFor();
     const rendered=await page.locator('#custom svg').evaluate(svg=>({width:svg.getAttribute('width'),stroke:getComputedStyle(svg).stroke}));
     assert.equal(rendered.width,'40');
     assert.equal(rendered.stroke,'rgb(120, 30, 40)');
