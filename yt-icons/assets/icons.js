@@ -1,4 +1,4 @@
-/* YT Icons v1.0.0 — Lucide, Tabler and My Icons. */
+/* YT Icons v1.0.1 — Lucide, Tabler and My Icons. */
 (function () {
     'use strict';
 
