@@ -1,5 +1,5 @@
 === YT Icons ===
-Version: 0.9.0-rc.1
+Version: 0.9.0-rc.2
 Requires at least: 6.1
 Requires PHP: 7.4 (DOM extension required for uploads)
 
@@ -7,6 +7,8 @@ Release candidate for WordPress with YOOtheme Pro 5.0.58 only.
 
 == Collections ==
 Native Icons remains unchanged.
+Plugin tabs use a compact icon-only grid with names on hover and focus.
+Search, style filters, pagination, upload and edit controls remain available.
 Lucide 1.8.0: 1,695 canonical icons, ISC plus Feather MIT.
 Tabler 3.59.0: 5,683 outline and 1,376 filled, MIT.
 My Icons: upload simple SVGs, search by name or keywords, edit metadata,
