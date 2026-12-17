@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: YT Icons
- * Description: Experimental native SVG icon picker extension for YOOtheme Pro 5.0.58.
- * Version: 0.1.0-alpha.1
+ * Description: Native SVG icon collections (beta) for YOOtheme Pro 5.0.58.
+ * Version: 0.2.0-beta.1
  * Requires at least: 6.1
  * Requires PHP: 7.4
  * Text Domain: yt-icons
@@ -32,7 +32,7 @@ function print_script(string $context): void
         return;
     }
     $src = plugins_url('assets/icons.js', __FILE__);
-    $src = add_query_arg('ver', '0.1.0-alpha.1', $src);
+    $src = add_query_arg('ver', '0.2.0-beta.1', $src);
     // A classic, non-deferred script registers before DOMContentLoaded.
     // The editor's Vue event bus is available after its module executes.
     printf(
