@@ -1,6 +1,6 @@
-# YT Icons 1.0
+# YT Icons
 
-A WordPress plugin extending YOOtheme Pro's native icon picker without
+A free and open-source WordPress plugin extending YOOtheme Pro's native icon picker without
 modifying theme files. Tested by the owner on YOOtheme Pro 5.0.58.
 
 ![YT Icons logo](branding/icon.svg)
@@ -17,14 +17,16 @@ modifying theme files. Tested by the owner on YOOtheme Pro 5.0.58.
 
 ## Installation
 
-Use the installable `YT_Icons_1.0.0.zip` package (not the GitHub-generated
-source archive). Back up the WordPress database and test on staging first.
+Get the installable `YT_Icons_1.0.1.zip` package from
+[GitHub Releases](https://github.com/hankimuye/YT_icons/releases) 
+(not the GitHub-generated source archive). Back up the WordPress database and test on staging first.
 In WordPress, choose Plugins > Add New Plugin > Upload Plugin, select the ZIP
 and activate or replace the previous YT Icons version.
 
-Only YOOtheme Pro **5.0.58** is qualified. The plugin intentionally does not
-load its picker or renderer on other theme versions. Before updating YOOtheme,
-verify a compatible plugin release. WordPress 6.1 and PHP 7.4 are declared
+**Important: only YOOtheme Pro 5.0.58 (WordPress) is qualified.** On other
+theme versions the plugin deliberately disables both picker and rendering,
+so saved plugin icons may disappear visually until compatibility is restored.
+Before updating YOOtheme, check for a compatible YT Icons release. WordPress 6.1 and PHP 7.4 are declared
 minimums; those minimum runtime versions were not independently exercised.
 The PHP DOM extension is required for custom uploads and custom rendering.
 
@@ -51,12 +53,21 @@ python3 scripts/package.py
 A PHP runtime with DOM/XML and a modern Node.js runtime and Python 3.9+
 are needed for the development checks. The ZIP is written one directory
 above the checkout. The package includes upstream icon licence notices.
-See [release verification and limitations](docs/release-1.0.0.md).
+See [release verification and limitations](docs/release-1.0.1.md).
 
 Third-party icon licences: Lucide ISC / Feather MIT; Tabler MIT; legacy
 Phosphor MIT. No proprietary YOOtheme code or assets are included.
-The project's own distribution licence and public release channel remain
-owner decisions; this release does not assign a new licence or implement
-automatic updates.
+The plugin code and original branding are licensed under GPL-3.0-only.
+See [LICENSE](LICENSE). Each third-party collection retains its own licence
+and copyright notices. GitHub is the sole distribution channel; no automatic
+updates or paid edition are offered.
+
+## Support
+
+Use [GitHub Issues](https://github.com/hankimuye/YT_icons/issues) for bug
+reports and compatibility requests. Include the WordPress, PHP, YOOtheme
+and plugin versions, reproduction steps and non-sensitive errors.
+See [SECURITY.md](SECURITY.md) for private vulnerability reporting.
+Contributions and fixes are welcome under the project's licence.
 
 YT Icons is an independent plugin, not an official YOOtheme product.

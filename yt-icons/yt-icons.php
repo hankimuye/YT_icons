@@ -2,11 +2,17 @@
 /**
  * Plugin Name: YT Icons
  * Description: Native SVG icon collections for YOOtheme Pro 5.0.58.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires at least: 6.1
  * Requires PHP: 7.4
+ * License: GPL-3.0-only
+ * License URI: https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain: yt-icons
  */
+
+// Copyright (C) 2026 YT Icons contributors.
+// SPDX-License-Identifier: GPL-3.0-only
+// See LICENSE.txt. Bundled third-party icon collections retain their notices.
 
 namespace YTIcons;
 
@@ -14,7 +20,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const SUPPORTED_THEME_VERSION = '5.0.58';
 require_once __DIR__ . '/includes/custom.php';
 require_once __DIR__ . '/includes/settings.php';

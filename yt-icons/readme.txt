@@ -1,9 +1,11 @@
 === YT Icons ===
-Version: 1.0.0
+Version: 1.0.1
 Requires at least: 6.1
 Requires PHP: 7.4 (DOM extension required for uploads)
+License: GPL-3.0-only
+License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Version 1.0 for WordPress with YOOtheme Pro 5.0.58 only.
+Free community plugin for WordPress with YOOtheme Pro 5.0.58 only.
 
 == Collections ==
 Native Icons remains unchanged.
@@ -44,3 +46,8 @@ theme versions. Test YOOtheme updates on staging before production.
    the Lucide tab is gone but previously selected Lucide icons still render.
 9. Restore all tabs and verify your earlier custom uploads remain present.
 Installation extracts over 17,000 files; server upload limits may apply.
+
+== Support ==
+https://github.com/hankimuye/YT_icons/issues
+Report security issues privately if available. See the repository SECURITY.md.
+Independent project; not an official YOOtheme product.
