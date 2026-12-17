@@ -1,4 +1,4 @@
-/* YT Icons v0.9.0-rc.1 — Lucide, Tabler and My Icons. */
+/* YT Icons v0.9.0-rc.2 — Lucide, Tabler and My Icons. */
 (function () {
     'use strict';
 
@@ -189,9 +189,50 @@
         observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['uk-icon','data-uk-icon','icon']});
     }
 
+    // Standalone presentation for our tabs, using the existing UIkit controls.
+    // The catalogues, IDs and public rendering path do not change.
+    function changePage(vm,page) {
+        vm.page=page;
+        vm.activeName='';
+        if(vm.$refs?.grid)vm.$refs.grid.scrollTop=0;
+    }
+    function searchControl(h,vm,placeholder) {
+        return h('div',{class:'yti-search'},[
+            h('span',{class:'yti-search-icon',attrs:{'uk-icon':'icon: search','aria-hidden':'true'}}),
+            h('input',{class:'uk-input',attrs:{type:'search',placeholder,autofocus:true,'aria-label':placeholder},
+                domProps:{value:vm.search},on:{input:e=>{vm.search=e.target.value;changePage(vm,1);}}})
+        ]);
+    }
+    function iconButton(h,vm,icon,preview,label) {
+        return h('button',{
+            key:icon.id,class:'yti-tile',
+            attrs:{type:'button',title:label,'aria-label':'Select '+label,disabled:vm.selecting},
+            on:{click:()=>vm.choose(icon),mouseenter:()=>{vm.activeName=label;},
+                focus:()=>{vm.activeName=label;},mouseleave:e=>{if(!e.currentTarget.matches(':focus'))vm.activeName='';},
+                blur:e=>{if(!e.currentTarget.matches(':hover'))vm.activeName='';}}
+        },[preview]);
+    }
+    function activeName(h,vm) {
+        return h('p',{class:'yti-icon-name',attrs:{'aria-hidden':'true'}},vm.activeName||'');
+    }
+    function pagination(h,vm) {
+        if(vm.pages<=1)return null;
+        return h('div',{class:'yti-pagination'},[
+            h('button',{class:'uk-button uk-button-default uk-button-small',attrs:{type:'button',disabled:vm.page<=1},on:{click:()=>changePage(vm,vm.page-1)}},'Previous'),
+            h('span',{attrs:{role:'status'}},'Page '+vm.page+' of '+vm.pages),
+            h('button',{class:'uk-button uk-button-default uk-button-small',attrs:{type:'button',disabled:vm.page>=vm.pages},on:{click:()=>changePage(vm,vm.page+1)}},'Next')
+        ]);
+    }
+    function staticPreview(h,icon) {
+        const url=iconUrl(icon.source,icon.name);
+        return h('span',{class:'yti-preview yti-preview-static',attrs:{'aria-hidden':'true'},style:{'--yti-preview-url':'url("'+url+'")'}},[
+            h('img',{attrs:{src:url,alt:'',loading:'lazy',width:'36',height:'36'}})
+        ]);
+    }
+
     function makeCollection(family) { return {
         name: 'YtIconsCollection',
-        data() { return { search:'', collection:family, loaded:{}, loading:true, failed:[], page:1, selecting:false, selectionFailed:false }; },
+        data() { return { search:'', collection:family, loaded:{}, loading:true, failed:[], page:1, selecting:false, selectionFailed:false, activeName:'' }; },
         async mounted() {
             const loaded={}, failed=[];
             await Promise.all(sources.filter(source=>source.family===family).map(async source=>{
@@ -229,42 +270,28 @@
         },
         render(h) {
             const count = this.results.length;
-            return h('section', {attrs:{'aria-label':'YT Icons collection'}}, [
-                h('div',{style:{display:'flex',gap:'8px',flexWrap:'wrap',alignItems:'center'}},[
-                    h('input',{class:'uk-input',style:{flex:'1',minWidth:'180px'},
-                        attrs:{type:'search',placeholder:'Search icons',autofocus:true,'aria-label':'Search icons'},
-                        domProps:{value:this.search},on:{input:e=>{this.search=e.target.value;this.page=1;}}}),
-                    family==='tabler' ? h('select',{class:'uk-select',style:{width:'205px'},attrs:{'aria-label':'Icon style'},
-                        domProps:{value:this.collection},on:{change:e=>{this.collection=e.target.value;this.page=1;}}},
+            return h('section',{class:'yti-picker',attrs:{'aria-label':'YT Icons collection'}},[
+                h('div',{class:'yti-toolbar'},[
+                    h('span',{class:'yti-count',attrs:{role:'status'}},this.loading?'Loading collection…':count+(count===1?' icon':' icons')),
+                    searchControl(h,this,'Search icons'),
+                    family==='tabler' ? h('select',{class:'uk-select yti-style-filter',attrs:{'aria-label':'Icon style'},
+                        domProps:{value:this.collection},on:{change:e=>{this.collection=e.target.value;changePage(this,1);}}},
                         [h('option',{attrs:{value:'tabler'}},'All styles'),
                          ...sources.filter(source=>source.family==='tabler').map(source=>h('option',{attrs:{value:source.key}},source.filled?'Filled':'Outline'))]) : null
                 ]),
-                h('p',{class:'uk-text-meta',attrs:{role:'status'}},this.loading?'Loading collection…':count+(count===1?' icon':' icons')),
                 this.failed.length?h('p',{attrs:{role:'alert'}},'Unavailable: '+this.failed.join(', ')+'. Reopen the picker to retry.'):null,
                 this.selectionFailed?h('p',{attrs:{role:'alert'}},'The selected icon could not be loaded. Reopen the builder to retry.'):null,
-                count ? h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(86px,1fr))',gap:'6px',maxHeight:'52vh',overflowY:'auto'}},
-                    this.items.map(icon=>h('button',{
-                        key:icon.id, class:'uk-button uk-button-default',style:{minHeight:'75px',padding:'8px 4px',lineHeight:'1.2',borderRadius:'4px',textTransform:'none'},
-                        attrs:{type:'button',title:icon.id,'aria-label':'Select '+icon.label+(icon.source?' ('+icon.source.label+')':''),disabled:this.selecting},
-                        on:{click:()=>this.choose(icon)}
-                    },[
-                        icon.source ? h('img',{style:{width:'28px',height:'28px'},attrs:{src:iconUrl(icon.source,icon.name),alt:'',loading:'lazy',width:'28',height:'28'}})
-                            :h('span',{attrs:{'uk-icon':'icon: '+icon.id+'; ratio: 1.4','aria-hidden':'true'}}),
-                        h('span',{style:{display:'block',fontSize:'10px',marginTop:'5px',overflowWrap:'anywhere'}},icon.label),
-                        this.collection==='tabler'&&icon.source?h('span',{style:{display:'block',fontSize:'9px',opacity:0.75}},icon.source.label):null
-                    ]))) : !this.loading?h('p','No matching icons.'):null,
-                this.pages>1 ? h('div',{style:{display:'flex',alignItems:'center',justifyContent:'center',gap:'12px',marginTop:'12px'}},[
-                    h('button',{class:'uk-button uk-button-default uk-button-small',attrs:{type:'button',disabled:this.page<=1},on:{click:()=>{this.page--;}}},'Previous'),
-                    h('span',{attrs:{role:'status'}},'Page '+this.page+' of '+this.pages),
-                    h('button',{class:'uk-button uk-button-default uk-button-small',attrs:{type:'button',disabled:this.page>=this.pages},on:{click:()=>{this.page++;}}},'Next')
-                ]):null
+                count ? h('div',{ref:'grid',class:'yti-grid'},this.items.map(icon=>
+                    iconButton(h,this,icon,staticPreview(h,icon),icon.label+' ('+icon.source.label+')')
+                )) : !this.loading?h('p','No matching icons.'):null,
+                activeName(h,this),pagination(h,this)
             ]);
         }
     }; }
 
     const MyIcons = {
         name:'YtIconsCustomCollection',
-        data(){return {rows:[],search:'',page:1,loading:true,busy:false,error:'',notice:'',themeColor:true,editing:null,label:'',keywords:'',selecting:false};},
+        data(){return {rows:[],search:'',page:1,loading:true,busy:false,error:'',notice:'',themeColor:true,editing:null,label:'',keywords:'',selecting:false,activeName:''};},
         async mounted(){
             try {this.rows=(await ajax('yti_custom_list')).map(customRow);}
             catch(e){this.error=e.message;}
@@ -297,7 +324,7 @@
                         this.rows.push(row);added++;
                     }catch(e){errors.push(file.name+': '+e.message);}
                 }
-                this.search='';this.page=1;this.busy=false;
+                this.search='';changePage(this,1);this.busy=false;
                 this.notice=added?added+' icon'+(added===1?'':'s')+' uploaded.':'';
                 this.error=errors.join(' | ');
             },
@@ -307,7 +334,7 @@
                 this.busy=true;this.error='';
                 try{
                     const row=customRow(await ajax('yti_custom_update',{id:this.editing.slice(11),label:this.label,keywords:this.keywords}));
-                    this.rows=this.rows.map(r=>r.id===row.id?row:r);this.editing=null;this.page=1;this.notice='Icon details saved.';
+                    this.rows=this.rows.map(r=>r.id===row.id?row:r);this.editing=null;changePage(this,1);this.notice='Icon details saved.';
                 }catch(e){this.error=e.message;}
                 finally{this.busy=false;}
             }
@@ -315,29 +342,27 @@
         render(h){
             const button=(label,click,disabled=false)=>h('button',{class:'uk-button uk-button-default uk-button-small',attrs:{type:'button',disabled},on:{click}},label);
             const field=(label,value,update,maxlength)=>h('label',{style:{display:'block',flex:'1'}},[label,h('input',{class:'uk-input',attrs:{maxlength},domProps:{value},on:{input:e=>update(e.target.value)}})]);
-            return h('section',{attrs:{'aria-label':'My Icons'}},[
+            return h('section',{class:'yti-picker',attrs:{'aria-label':'My Icons'}},[
                 canManage?h('div',{style:{marginBottom:'16px'}},[
                     h('label',{style:{display:'block',marginBottom:'8px'}},['Upload SVG icons',h('input',{class:'uk-input',attrs:{type:'file',accept:'.svg,image/svg+xml',multiple:true,disabled:this.busy||this.loading},on:{change:e=>{const files=Array.from(e.target.files);e.target.value='';void this.upload(files);}}})]),
                     h('label',[h('input',{class:'uk-checkbox',attrs:{type:'checkbox',disabled:this.busy},domProps:{checked:this.themeColor},on:{change:e=>{this.themeColor=e.target.checked;}}}),' Use theme color']),
                     h('p',{class:'uk-text-meta'},'Simple SVG paths and shapes, max. 64 KiB per file; up to 300 icons. Uploaded artwork can be displayed publicly.')
                 ]):null,
-                h('input',{class:'uk-input',attrs:{type:'search',placeholder:'Search my icons','aria-label':'Search my icons'},domProps:{value:this.search},on:{input:e=>{this.search=e.target.value;this.page=1;}}}),
-                h('p',{class:'uk-text-meta',attrs:{role:'status'}},this.loading?'Loading icons…':this.busy?'Saving…':this.results.length+' icons'),
+                h('div',{class:'yti-toolbar'},[
+                    h('span',{class:'yti-count',attrs:{role:'status'}},this.loading?'Loading icons…':this.busy?'Saving…':this.results.length+(this.results.length===1?' icon':' icons')),
+                    searchControl(h,this,'Search my icons')
+                ]),
                 this.error?h('p',{attrs:{role:'alert'}},this.error):null,
                 this.notice?h('p',{attrs:{role:'status'}},this.notice):null,
                 this.editing&&canManage?h('div',{style:{display:'flex',gap:'8px',alignItems:'end',flexWrap:'wrap',marginBottom:'12px'}},[
                     field('Name',this.label,v=>{this.label=v;},100),field('Keywords',this.keywords,v=>{this.keywords=v;},300),
                     button('Save',()=>this.save(),this.busy||!this.label.trim()),button('Cancel',()=>{this.editing=null;},this.busy)
                 ]):null,
-                this.items.length?h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(100px,1fr))',gap:'8px',maxHeight:'46vh',overflowY:'auto'}},this.items.map(row=>h('div',{key:row.id},[
-                    h('button',{class:'uk-button uk-button-default',style:{width:'100%',minHeight:'75px',padding:'8px 4px',lineHeight:'1.2',borderRadius:'4px',textTransform:'none'},attrs:{type:'button','aria-label':'Select '+row.label,disabled:this.selecting},on:{click:()=>this.choose(row)}},[
-                        h('span',{attrs:{'uk-icon':'icon: '+row.id+'; ratio: 1.4','aria-hidden':'true'}}),
-                        h('span',{style:{display:'block',fontSize:'10px',marginTop:'5px',overflowWrap:'anywhere'}},row.label)
-                    ]),canManage?button('Edit',()=>this.edit(row),this.busy):null
+                this.items.length?h('div',{ref:'grid',class:'yti-grid'},this.items.map(row=>h('div',{key:row.id,class:'yti-custom-item'},[
+                    iconButton(h,this,row,h('span',{class:'yti-preview yti-preview-custom',attrs:{'uk-icon':'icon: '+row.id+'; ratio: 1.8','aria-hidden':'true'}}),row.label),
+                    canManage?h('button',{class:'yti-edit',attrs:{type:'button',title:'Edit '+row.label,'aria-label':'Edit '+row.label,disabled:this.busy},on:{click:()=>this.edit(row)}},'Edit'):null
                 ]))):!this.loading?h('p',this.rows.length?'No matching icons.':'No custom icons yet.'):null,
-                this.pages>1?h('div',{style:{display:'flex',justifyContent:'center',alignItems:'center',gap:'12px',marginTop:'12px'}},[
-                    button('Previous',()=>{this.page--;},this.page<=1),h('span','Page '+this.page+' of '+this.pages),button('Next',()=>{this.page++;},this.page>=this.pages)
-                ]):null
+                activeName(h,this),pagination(h,this)
             ]);
         }
     };
