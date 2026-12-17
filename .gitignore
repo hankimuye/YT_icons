@@ -16,3 +16,12 @@ wp-config.php
 /dist/
 *.zip
 .DS_Store
+
+# Reproducible, generated Lucide pack
+/yt-icons/assets/lucide/
+
+# Reproducible, generated Tabler pack
+/yt-icons/assets/tabler/
+
+# Reproducible, generated Phosphor pack
+/yt-icons/assets/phosphor/
