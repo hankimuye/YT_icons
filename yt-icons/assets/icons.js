@@ -1,4 +1,4 @@
-/* YT Icons v0.5.0-beta.1 — Lucide, Tabler and My Icons. */
+/* YT Icons v0.9.0-rc.1 — Lucide, Tabler and My Icons. */
 (function () {
     'use strict';
 
@@ -341,7 +341,13 @@
             ]);
         }
     };
-    const pickerTabs=[{name:'Lucide',component:makeCollection('lucide')},{name:'Tabler',component:makeCollection('tabler')},{name:'My Icons',component:MyIcons}];
+    const configuredTabs=script.getAttribute('data-yti-tabs');
+    const visibleTabs=new Set(configuredTabs===null ? ['lucide','tabler','custom'] : configuredTabs.split(','));
+    const pickerTabs=[
+        {key:'lucide',name:'Lucide',component:makeCollection('lucide')},
+        {key:'tabler',name:'Tabler',component:makeCollection('tabler')},
+        {key:'custom',name:'My Icons',component:MyIcons}
+    ].filter(tab=>visibleTabs.has(tab.key)).map(({name,component})=>({name,component}));
 
     function registerPicker() {
         if (pickerReady || !iconsReady || context !== 'editor') return;
