@@ -2,7 +2,7 @@
 /**
  * Plugin Name: YT Icons
  * Description: Native SVG icon collections (beta) for YOOtheme Pro 5.0.58.
- * Version: 0.9.0-rc.1
+ * Version: 0.9.0-rc.2
  * Requires at least: 6.1
  * Requires PHP: 7.4
  * Text Domain: yt-icons
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const VERSION = '0.9.0-rc.1';
+const VERSION = '0.9.0-rc.2';
 const SUPPORTED_THEME_VERSION = '5.0.58';
 require_once __DIR__ . '/includes/custom.php';
 require_once __DIR__ . '/includes/settings.php';
@@ -40,6 +40,10 @@ function print_script(string $context): void
     $src = add_query_arg('ver', VERSION, $src);
     // A classic, non-deferred script registers before DOMContentLoaded.
     // The editor's Vue event bus is available after its module executes.
+    if ($context === 'editor') {
+        $css = add_query_arg('ver', VERSION, plugins_url('assets/picker.css', __FILE__));
+        printf('<link rel="stylesheet" href="%s" />' . "\n", esc_url($css));
+    }
     $visible = $context === 'editor' ? picker_visibility() : default_visibility();
     printf(
         '<script src="%s" data-yti-context="%s" data-yti-endpoint="%s" data-yti-nonce="%s" data-yti-manage="%s" data-yti-tabs="%s"></script>' . "\n",
