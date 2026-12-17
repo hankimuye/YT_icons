@@ -25,10 +25,21 @@ function harness(context, delayed=false, body=element({})) {
     window.Vue={events:{on:(...args)=>events.push(args)}};
   };
   if(!delayed)setup();
-  const document={body,currentScript:{src:base+'icons.js',getAttribute:()=>context},readyState:'loading',
+  const document={body,currentScript:{src:base+'icons.js',getAttribute:name=>({'data-yti-context':context,'data-yti-endpoint':'https://example.test/wp-admin/admin-ajax.php','data-yti-nonce':'testnonce','data-yti-manage':'1'}[name]??null)},readyState:'loading',
     addEventListener(name,callback,options){listeners.push({name,callback,options});}};
-  const fetch=async url=>{
+  const fetch=async (url,options)=>{
     requests.push(url);
+    if(url.includes('admin-ajax.php')){
+      const action=options?.body?.get('action')||new URL(url).searchParams.get('action');
+      const row={id:'yti-custom-12345678-1234-4123-8123-123456789abc',label:'My lighthouse',keywords:'sea coast'};
+      let data;
+      if(action==='yti_custom_list')data=[row];
+      else if(action==='yti_custom_svg')data={svg:'<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M1 1"/></svg>'};
+      else if(action==='yti_custom_upload')data=row;
+      else if(action==='yti_custom_update')data={...row,label:options.body.get('label'),keywords:options.body.get('keywords')};
+      else return {ok:false,json:async()=>({success:false,data:{message:'No action'}})};
+      return {ok:true,json:async()=>({success:true,data})};
+    }
     const relative=url.slice(base.length);
     if(!/^(?:(?:lucide|tabler\/(?:outline|filled)|phosphor)\/index\.json|(?:lucide|tabler\/(?:outline|filled)|phosphor\/(?:regular|thin|light|bold|fill|duotone))\/[a-z0-9-]+\.svg)$/.test(relative))return {ok:false};
     const filename=path.join(__dirname,'../yt-icons/assets',relative);
@@ -44,15 +55,15 @@ function harness(context, delayed=false, body=element({})) {
     const attrs={fill:rootMarkup.match(/fill="([^"]+)"/)[1]};
     const stroke=rootMarkup.match(/stroke="([^"]+)"/);if(stroke)attrs.stroke=stroke[1];
     return {doctype:null,querySelector:()=>null,documentElement:{
-      localName:'svg',namespaceURI:'http://www.w3.org/2000/svg',attributes:Object.keys(attrs).map(name=>({name})),
+      localName:'svg',namespaceURI:'http://www.w3.org/2000/svg',attributes:Object.keys(attrs).map(name=>({name,value:attrs[name]})),
       children:[],getAttribute:name=>attrs[name]??null,outerHTML:svg
     }};
   }}
-  vm.runInNewContext(source,{window,document,URL,fetch,MutationObserver,DOMParser});
+  vm.runInNewContext(source,{window,document,URL,fetch,MutationObserver,DOMParser,FormData});
   return {registrations,events,listeners,setup,requests,observers};
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
-const component=h=>h.events[0][1]({})[0].component;
+const component=(h,name="Lucide")=>h.events[0][1]({}).find(tab=>tab.name===name).component;
 test('legacy IDs and SVGs remain identical in both contexts',()=>{
   const editor=harness('editor'),frontend=harness('frontend');
   assert.equal(editor.registrations.length,1); assert.equal(frontend.events.length,0);
@@ -61,26 +72,54 @@ test('legacy IDs and SVGs remain identical in both contexts',()=>{
 });
 test('native tab appends without mutating other extensions',()=>{
   const h=harness('editor');const [name,cb,priority]=h.events[0];assert.equal(name,'iconsModalTabs');assert.equal(priority,-1000);
-  const old=Object.freeze([{name:'Other'}]);const tabs=cb({result:old});assert.equal(tabs[0],old[0]);assert.equal(tabs[1].name,'YT Icons');assert.equal(old.length,1);
+  const old=Object.freeze([{name:'Other'}]);const tabs=cb({result:old});assert.equal(tabs[0],old[0]);assert.deepEqual(Array.from(tabs,x=>x.name),['Other','Lucide','Tabler','My Icons']);assert.equal(old.length,1);
   assert.equal(cb({result:tabs}),undefined);assert.equal(cb({result:123}),undefined);
 });
-test('full catalogue, collection filters, names, original keywords, pagination',()=>{
-  const C=component(harness('editor'));
-  const search=(s,collection='all')=>Array.from(C.computed.results.call({search:s,collection,loaded}),x=>x.id);
-  assert.equal(search('').length,17830);assert.equal(search('','lucide').length,1695);assert.equal(search('','test').length,4);assert.equal(search('','tabler-outline').length,5683);assert.equal(search('','tabler-filled').length,1376);
-  assert(search('hospital','tabler-outline').includes('yti-tabler-outline-ambulance'));
-  assert.equal(search('','tabler').length,7059);assert.equal(search('','phosphor').length,9072);for(const style of styles)assert.equal(search('','phosphor-'+style).length,1512);
-  assert(search('vegetable','phosphor-thin').includes('yti-phosphor-thin-acorn'));
-  assert.deepEqual(search('sea harbour','test'),['yti-test-lighthouse','yti-test-sailing-boat']);
-  assert(search('BOOK OPEN','lucide').includes('yti-lucide-book-open'));assert.deepEqual(search('no-icon-with-this-name'),[]);
-  const results=search('','lucide');assert.equal(C.computed.pages.call({results}),18);
-  assert.equal(C.computed.items.call({results,page:1}).length,96);
-  assert.equal(C.computed.items.call({results,page:18}).length,63);
+test('separate collections, name search, Tabler style and pagination',()=>{
+  const h=harness('editor'),L=component(h),T=component(h,'Tabler');
+  const search=(C,s,collection)=>Array.from(C.computed.results.call({search:s,collection,loaded}),x=>x.id);
+  assert.equal(search(L,'','lucide').length,1695);
+  assert.equal(search(T,'','tabler').length,7059);
+  assert.equal(search(T,'','tabler-outline').length,5683);
+  assert.equal(search(T,'','tabler-filled').length,1376);
+  assert(search(T,'hospital','tabler-outline').includes('yti-tabler-outline-ambulance'));
+  assert(search(L,'BOOK OPEN','lucide').includes('yti-lucide-book-open'));
+  assert.deepEqual(search(L,'','phosphor'),[]);
+  assert.deepEqual(search(T,'','lucide'),[]);
+  const results=search(L,'','lucide');assert.equal(L.computed.pages.call({results}),18);
+  assert.equal(L.computed.items.call({results,page:18}).length,63);
 });
-test('index loads only when collection component is mounted',async()=>{
-  const h=harness('editor');assert.equal(h.requests.length,0);const C=component(h);
-  const vmState=C.data();C.mounted.call(vmState);await settle();
-  assert.equal(h.requests.length,4);assert.equal(h.requests.filter(url=>url.endsWith('phosphor/index.json')).length,1);assert(h.requests.every(r=>r.endsWith('/index.json')));assert.equal(vmState.loaded.lucide.length,1695);assert.equal(vmState.loaded['tabler-filled'].length,1376);assert.equal(vmState.loaded['phosphor-duotone'].length,1512);assert.equal(vmState.loading,false);
+test('each tab loads only its own index, never Phosphor',async()=>{
+  const h=harness('editor');assert.equal(h.requests.length,0);
+  const L=component(h),T=component(h,'Tabler');
+  const l=L.data(),t=T.data();await L.mounted.call(l);
+  assert.deepEqual(h.requests,[base+'lucide/index.json']);
+  await T.mounted.call(t);
+  assert.deepEqual(h.requests.slice(1).sort(),[base+'tabler/filled/index.json',base+'tabler/outline/index.json']);
+  assert.equal(t.loaded['tabler-filled'].length,1376);
+});
+test('My Icons lists, searches, uploads, edits, registers and emits persistent ID',async()=>{
+  const h=harness('editor'),C=component(h,'My Icons'),events=[];
+  const state={...C.data(),$emit:(...args)=>events.push(args)};
+  await C.mounted.call(state);
+  assert.equal(state.rows.length,1);state.search='sea';
+  assert.equal(C.computed.results.call(state).length,1);
+  const row=state.rows[0];await C.methods.choose.call(state,row);
+  assert.deepEqual(events,[['select',row.id]]);
+  assert.equal(h.registrations.at(-1)[0],row.id);
+  const file=new Blob(['<svg/>'],{type:'image/svg+xml'});Object.defineProperty(file,'name',{value:'test.svg'});
+  await C.methods.upload.call(state,[file]);assert.equal(state.rows.length,2);
+  assert.equal(state.notice,'1 icon uploaded.');
+  await C.methods.upload.call(state,[{name:'bad.html',size:10}]);assert.match(state.error,/Choose a .svg/);
+  C.methods.edit.call(state,row);state.label='Renamed';state.keywords='new';
+  await C.methods.save.call(state);assert.equal(state.rows[0].label,'Renamed');assert.equal(state.rows[0].id,row.id);
+});
+test('custom frontend fetches only the requested UUID, never lists icons',async()=>{
+  const id='yti-custom-12345678-1234-4123-8123-123456789abc';
+  const h=harness('frontend',false,element({},[element({'uk-icon':id}),element({'uk-icon':id}),element({'uk-icon':'yti-custom-../test'})]));
+  await settle();
+  assert.equal(h.requests.length,1);assert.match(h.requests[0],/action=yti_custom_svg/);
+  assert.equal(h.registrations.at(-1)[0],id);
 });
 test('select waits for selected local SVG before emitting the native ID',async()=>{
   const h=harness('editor');const C=component(h);const events=[];
