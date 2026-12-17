@@ -64,7 +64,7 @@ function render_settings_page(): void
                 <tr><th scope="row">WordPress</th><td><?php echo esc_html(get_bloginfo('version')); ?></td></tr>
                 <tr><th scope="row">PHP</th><td><?php echo esc_html(PHP_VERSION); ?></td></tr>
                 <tr><th scope="row">Parent theme</th><td><?php echo esc_html($detected); ?></td></tr>
-                <tr><th scope="row">Supported theme</th><td>YOOtheme Pro <?php echo esc_html(SUPPORTED_THEME_VERSION); ?></td></tr>
+                <tr><th scope="row">Supported theme</th><td>YOOtheme Pro <?php echo esc_html(implode(", ", SUPPORTED_THEME_VERSIONS)); ?></td></tr>
                 <tr><th scope="row">Compatibility status</th><td><?php echo $supported?'Supported':'Not qualified — plugin icon rendering and picker disabled'; ?></td></tr>
                 <tr><th scope="row">PHP DOM extension</th><td><?php echo $dom?'Available':'Unavailable — custom uploads and custom rendering disabled'; ?></td></tr>
                 <tr><th scope="row">My Icons</th><td><?php echo esc_html((string)(int)($counts->publish??0)); ?> / <?php echo esc_html((string)CUSTOM_LIMIT); ?></td></tr>

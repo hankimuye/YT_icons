@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: YT Icons
- * Description: Native SVG icon collections for YOOtheme Pro 5.0.58.
- * Version: 1.0.1
+ * Description: Native SVG icon collections for YOOtheme Pro 5.0.58 and 5.0.59.
+ * Version: 1.0.2
  * Requires at least: 6.1
  * Requires PHP: 7.4
  * License: GPL-3.0-only
@@ -20,13 +20,13 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const VERSION = '1.0.1';
-const SUPPORTED_THEME_VERSION = '5.0.58';
+const VERSION = '1.0.2';
+const SUPPORTED_THEME_VERSIONS = ['5.0.58','5.0.59'];
 require_once __DIR__ . '/includes/custom.php';
 require_once __DIR__ . '/includes/settings.php';
 
 /**
- * The editor hook is qualified against one exact version only.
+ * The editor hook is qualified against the explicitly supported versions.
  * Check the parent theme, so child themes work as well.
  */
 function supports_theme(): bool
@@ -34,7 +34,7 @@ function supports_theme(): bool
     $theme = wp_get_theme(get_template());
     return $theme->exists()
         && $theme->get('Name') === 'YOOtheme'
-        && $theme->get('Version') === SUPPORTED_THEME_VERSION;
+        && in_array($theme->get('Version'), SUPPORTED_THEME_VERSIONS, true);
 }
 
 function print_script(string $context): void
@@ -72,7 +72,7 @@ function print_frontend(): void
     print_script('frontend');
 }
 
-// This is the actual customizer-specific WordPress hook in 5.0.58.
+// This is the actual customizer-specific WordPress hook in 5.0.58 and 5.0.59.
 add_action('admin_head-yootheme-customizer', __NAMESPACE__ . '\\print_editor', 30);
 // YOOtheme emits its frontend UIkit registry at wp_head priority 20.
 add_action('wp_head', __NAMESPACE__ . '\\print_frontend', 30);

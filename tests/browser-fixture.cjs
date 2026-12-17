@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const theme = process.env.YT_THEME_DIR;
-if (!theme) throw Error('Set YT_THEME_DIR to your own YOOtheme 5.0.58 installation');
+if (!theme) throw Error('Set YT_THEME_DIR to your own YOOtheme 5.0.58 or 5.0.59 installation');
 const files = {
   '/uikit.js': path.join(theme, 'vendor/assets/uikit/dist/js/uikit.js'),
   '/uikit-icons.js': path.join(theme, 'vendor/assets/uikit/dist/js/uikit-icons.js'),

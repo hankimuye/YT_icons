@@ -1,6 +1,6 @@
 {
   "name": "yt-icons-development",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "scripts": {
     "build:icons": "node scripts/build-lucide.mjs && python3 scripts/build-tabler.py && python3 scripts/build-phosphor.py",
