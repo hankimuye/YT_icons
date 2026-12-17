@@ -1,9 +1,9 @@
 === YT Icons ===
-Version: 0.9.0-rc.2
+Version: 1.0.0
 Requires at least: 6.1
 Requires PHP: 7.4 (DOM extension required for uploads)
 
-Release candidate for WordPress with YOOtheme Pro 5.0.58 only.
+Version 1.0 for WordPress with YOOtheme Pro 5.0.58 only.
 
 == Collections ==
 Native Icons remains unchanged.
