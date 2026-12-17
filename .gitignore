@@ -1,0 +1,18 @@
+# Private proprietary theme source — never commit
+/private/
+/vendor-theme/
+/yootheme/
+/yootheme*.zip
+# Local WordPress and secrets
+/wordpress/
+/wp-content/
+wp-config.php
+.env
+.env.*
+!.env.example
+# Build and dependency artifacts
+/node_modules/
+/vendor/
+/dist/
+*.zip
+.DS_Store
