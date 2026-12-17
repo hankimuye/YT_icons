@@ -14,7 +14,7 @@ const files = {
   '/vue.js': path.join(theme, 'assets/admin/js/vue.js'),
   '/icons.js': path.join(__dirname, '../yt-icons/assets/icons.js')
 };
-const iconDir=path.join(__dirname,'../yt-icons/assets/lucide');
+const iconDir=path.join(__dirname,'../yt-icons/assets');
 const editor = `<!doctype html><html><head>
 <script defer src="/uikit.js"></script><script defer src="/uikit-icons.js"></script>
 <script type="module">
@@ -41,8 +41,8 @@ const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><s
       res.writeHead(200,{'Content-Type':'text/javascript'});
       return res.end(fs.readFileSync(files[req.url]));
     }
-    if(/^\/lucide\/(?:[a-z0-9-]+\.svg|index\.json)$/.test(req.url)) {
-      const p=path.join(iconDir,path.basename(req.url));
+    if(/^\/(?:lucide|tabler\/(?:outline|filled))\/(?:[a-z0-9-]+\.svg|index\.json)$/.test(req.url)) {
+      const p=path.join(iconDir,req.url.slice(1));
       if(!fs.existsSync(p)){res.writeHead(404);return res.end();}
       res.writeHead(200,{'Content-Type':p.endsWith('.svg')?'image/svg+xml':'application/json'});return res.end(fs.readFileSync(p));
     }
@@ -57,11 +57,15 @@ const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><s
     const errors=[];
     page.on('pageerror',error=>errors.push(String(error)));
     await page.goto(base+'/editor');
-    await page.getByText('1699 icons').waitFor();
+    await page.getByText('8758 icons').waitFor();
     assert.equal(await page.getByRole('button',{name:'Select Lighthouse'}).count(),1);
     await page.getByRole('searchbox').fill('book open');
-    await page.getByRole('button',{name:'Select book open',exact:true}).click();
+    await page.getByRole('button',{name:'Select book open (Lucide)',exact:true}).click();
     await page.waitForFunction(()=>document.body.dataset.selected==='yti-lucide-book-open');
+    await page.getByRole('combobox',{name:'Icon collection'}).selectOption('tabler-filled');
+    await page.getByRole('searchbox').fill('heart');
+    await page.getByRole('button',{name:'Select heart (Tabler filled)',exact:true}).click();
+    await page.waitForFunction(()=>document.body.dataset.selected==='yti-tabler-filled-heart');
     await page.getByRole('searchbox').fill('impossible');
     assert.equal(await page.getByText('No matching icons.').count(),1);
     await page.goto(base+'/frontend');

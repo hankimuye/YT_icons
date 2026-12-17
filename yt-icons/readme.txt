@@ -1,23 +1,23 @@
 === YT Icons ===
-Version: 0.2.0-beta.1
+Version: 0.3.0-beta.1
 Requires at least: 6.1
 Requires PHP: 7.4
 
 Beta for WordPress with YOOtheme Pro 5.0.58 only.
-The four-icon alpha received positive owner feedback. The new Lucide collection has
-not yet been verified on a real WordPress installation. Use on staging only.
+The Lucide beta worked in owner testing. The new Tabler collection has not yet
+been tested on a real WordPress installation. Use on staging only.
 
 == Collections ==
-1695 original canonical icons from Lucide 1.8.0, locally generated as SVG.
-Upstream licence: assets/lucide/LICENSE.txt (ISC plus Feather MIT notices).
-Four previous test icons retain their IDs.
+Lucide 1.8.0: 1,695 canonical icons; ISC plus Feather MIT notices.
+Tabler 3.59.0: 5,683 outline and 1,376 filled SVGs; MIT.
+Four test icons retain previous IDs. Total: 8,758.
+Licence notices are included in assets/lucide/LICENSE.txt and assets/tabler/LICENSE.txt.
+Brand icon use may be subject to trademark restrictions even if SVG is open source.
 
 == Testing ==
-1. Back up the staging site; upload this ZIP through Plugins > Add New > Upload Plugin.
-2. If replacing the alpha, use WordPress's Replace current with uploaded control.
-3. Open an existing Button or Icon element and open its native picker.
-4. Choose YT Icons; confirm 1699 total icons. Search book open, filter Lucide, select and save.
-5. Check live preview, reopen the builder and verify published frontend after reload.
-6. Confirm changed colour and size work, and original test and built-in icons remain.
-7. Test pagination and collection filter. Check the browser console and PHP logs.
-8. Deactivate on a staging test to confirm layout values remain; reactivate to restore rendering.
+1. Back up staging; upload ZIP via Plugins > Add New > Upload Plugin; replace existing version.
+2. Open any native YOOtheme icon picker and select YT Icons. Confirm 8,758 total.
+3. Filter Tabler outline and search church; choose a result and save.
+4. Filter Tabler filled and search heart; choose a result and save.
+5. Check native icon picker, preview, published page after reload, styling and old Lucide/test IDs.
+6. Confirm keyword search, pagination, browser/PHP logs and rollback.

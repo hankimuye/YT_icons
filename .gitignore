@@ -19,3 +19,6 @@ wp-config.php
 
 # Reproducible, generated Lucide pack
 /yt-icons/assets/lucide/
+
+# Reproducible, generated Tabler pack
+/yt-icons/assets/tabler/
