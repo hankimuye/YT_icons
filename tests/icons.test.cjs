@@ -9,7 +9,10 @@ const names=JSON.parse(fs.readFileSync(path.join(iconsPath,'index.json')));
 const tablerPath=path.join(__dirname,'../yt-icons/assets/tabler');
 const outline=JSON.parse(fs.readFileSync(path.join(tablerPath,'outline/index.json')));
 const filled=JSON.parse(fs.readFileSync(path.join(tablerPath,'filled/index.json')));
-const loaded={lucide:names.map(n=>[n,'']),'tabler-outline':outline,'tabler-filled':filled};
+const phosphorPath=path.join(__dirname,'../yt-icons/assets/phosphor');
+const phonames=JSON.parse(fs.readFileSync(path.join(phosphorPath,'index.json')));
+const styles=['regular','thin','light','bold','fill','duotone'];
+const loaded={lucide:names.map(n=>[n,'']),'tabler-outline':outline,'tabler-filled':filled,...Object.fromEntries(styles.map(s=>['phosphor-'+s,phonames]))};
 const base='https://example.test/wp-content/plugins/yt-icons/assets/';
 function element(attrs,children=[]) {
   return {nodeType:1,getAttribute:name=>Object.hasOwn(attrs,name)?attrs[name]:null,querySelectorAll:()=>children};
@@ -27,7 +30,7 @@ function harness(context, delayed=false, body=element({})) {
   const fetch=async url=>{
     requests.push(url);
     const relative=url.slice(base.length);
-    if(!/^(?:lucide|tabler\/(?:outline|filled))\/(?:[a-z0-9-]+\.svg|index\.json)$/.test(relative))return {ok:false};
+    if(!/^(?:(?:lucide|tabler\/(?:outline|filled)|phosphor)\/index\.json|(?:lucide|tabler\/(?:outline|filled)|phosphor\/(?:regular|thin|light|bold|fill|duotone))\/[a-z0-9-]+\.svg)$/.test(relative))return {ok:false};
     const filename=path.join(__dirname,'../yt-icons/assets',relative);
     if(!fs.existsSync(filename))return {ok:false};
     if(relative.endsWith('index.json'))return {ok:true,json:async()=>JSON.parse(fs.readFileSync(filename))};
@@ -64,8 +67,10 @@ test('native tab appends without mutating other extensions',()=>{
 test('full catalogue, collection filters, names, original keywords, pagination',()=>{
   const C=component(harness('editor'));
   const search=(s,collection='all')=>Array.from(C.computed.results.call({search:s,collection,loaded}),x=>x.id);
-  assert.equal(search('').length,8758);assert.equal(search('','lucide').length,1695);assert.equal(search('','test').length,4);assert.equal(search('','tabler-outline').length,5683);assert.equal(search('','tabler-filled').length,1376);
+  assert.equal(search('').length,17830);assert.equal(search('','lucide').length,1695);assert.equal(search('','test').length,4);assert.equal(search('','tabler-outline').length,5683);assert.equal(search('','tabler-filled').length,1376);
   assert(search('hospital','tabler-outline').includes('yti-tabler-outline-ambulance'));
+  assert.equal(search('','tabler').length,7059);assert.equal(search('','phosphor').length,9072);for(const style of styles)assert.equal(search('','phosphor-'+style).length,1512);
+  assert(search('vegetable','phosphor-thin').includes('yti-phosphor-thin-acorn'));
   assert.deepEqual(search('sea harbour','test'),['yti-test-lighthouse','yti-test-sailing-boat']);
   assert(search('BOOK OPEN','lucide').includes('yti-lucide-book-open'));assert.deepEqual(search('no-icon-with-this-name'),[]);
   const results=search('','lucide');assert.equal(C.computed.pages.call({results}),18);
@@ -75,7 +80,7 @@ test('full catalogue, collection filters, names, original keywords, pagination',
 test('index loads only when collection component is mounted',async()=>{
   const h=harness('editor');assert.equal(h.requests.length,0);const C=component(h);
   const vmState=C.data();C.mounted.call(vmState);await settle();
-  assert.equal(h.requests.length,3);assert(h.requests.every(r=>r.endsWith('/index.json')));assert.equal(vmState.loaded.lucide.length,1695);assert.equal(vmState.loaded['tabler-filled'].length,1376);assert.equal(vmState.loading,false);
+  assert.equal(h.requests.length,4);assert.equal(h.requests.filter(url=>url.endsWith('phosphor/index.json')).length,1);assert(h.requests.every(r=>r.endsWith('/index.json')));assert.equal(vmState.loaded.lucide.length,1695);assert.equal(vmState.loaded['tabler-filled'].length,1376);assert.equal(vmState.loaded['phosphor-duotone'].length,1512);assert.equal(vmState.loading,false);
 });
 test('select waits for selected local SVG before emitting the native ID',async()=>{
   const h=harness('editor');const C=component(h);const events=[];
@@ -87,13 +92,15 @@ test('select waits for selected local SVG before emitting the native ID',async()
   await C.methods.choose.call(state,{id:'yti-tabler-filled-heart'});
   assert.deepEqual(events.slice(1),[['select','yti-tabler-outline-anchor'],['select','yti-tabler-filled-heart']]);
   assert(h.requests.some(url=>url.endsWith('tabler/filled/heart.svg')));
+  await C.methods.choose.call(state,{id:'yti-phosphor-duotone-heart'});assert.deepEqual(events.at(-1),['select','yti-phosphor-duotone-heart']);assert(h.requests.some(url=>url.endsWith('phosphor/duotone/heart.svg')));
 });
 test('frontend loads only visible/added custom IDs, deduplicates and ignores traversal',async()=>{
   const body=element({},[element({'uk-icon':'icon: yti-lucide-book-open; ratio:2'}),element({'uk-icon':'home'}),element({'uk-icon':'yti-lucide-book-open'}),element({'uk-icon':'yti-lucide-../secret'})]);
   const h=harness('frontend',false,body);await settle();
   assert.deepEqual(h.requests,[base+'lucide/book-open.svg']);
   h.observers[0].cb([{type:'childList',addedNodes:[element({'data-uk-icon':'yti-tabler-filled-heart'})]}]);await settle();
-  assert.deepEqual(h.requests,[base+'lucide/book-open.svg',base+'tabler/filled/heart.svg']);assert(!h.requests.some(r=>r.endsWith('index.json')));
+  assert.deepEqual(h.requests,[base+'lucide/book-open.svg',base+'tabler/filled/heart.svg']);h.observers[0].cb([{type:'childList',addedNodes:[element({'uk-icon':'yti-phosphor-light-acorn'})]}]);await settle();
+  assert.equal(h.requests.at(-1),base+'phosphor/light/acorn.svg');assert(!h.requests.some(r=>r.endsWith('index.json')));
 });
 test('delayed registry initializes once and absent runtime fails safely',()=>{
   const h=harness('editor',true);assert.equal(h.registrations.length,0);h.setup();h.listeners[0].callback();h.listeners[0].callback();assert.equal(h.registrations.length,1);assert.equal(h.events.length,1);
@@ -119,4 +126,17 @@ test('all Tabler variants preserve style, names, local asset paths and licence',
     }
   }
   assert.equal(total,7059);assert(fs.readFileSync(path.join(tablerPath,'LICENSE.txt'),'utf8').includes('MIT License'));
+});
+
+test('all six Phosphor styles have the same 1512 IDs, local paths and MIT licence',()=>{
+  assert.equal(phonames.length,1512);assert.equal(new Set(phonames.map(r=>r[0])).size,1512);
+  let total=0;
+  for(const style of styles)for(const [name,keywords] of phonames){
+    assert.match(name,/^[a-z0-9]+(?:-[a-z0-9]+)*$/);assert.equal(typeof keywords,'string');
+    const data=fs.readFileSync(path.join(phosphorPath,style,name+'.svg'),'utf8');
+    assert(data.startsWith('<svg '));assert(data.includes('fill="currentColor"'));assert(data.includes('viewBox="0 0 256 256"'));
+    assert.doesNotMatch(data,/<script|onload=|href=|<foreignObject/i);total++;
+  }
+  assert.equal(total,9072);assert(fs.readFileSync(path.join(phosphorPath,'LICENSE.txt'),'utf8').includes('MIT License'));
+  assert(fs.readFileSync(path.join(phosphorPath,'duotone/heart.svg'),'utf8').includes('opacity="0.2"'));
 });

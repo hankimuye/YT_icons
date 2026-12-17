@@ -10,12 +10,18 @@ for folder,count in [(plugin/'assets/lucide',1695),(plugin/'assets/tabler/outlin
     assert len(names)==count and len(set(names))==count
     expected.add(folder/'index.json')
     expected.update(folder/(n+'.svg') for n in names)
+phosphor=plugin/'assets/phosphor'
+names=[row[0] for row in json.loads((phosphor/'index.json').read_text())]
+assert len(names)==1512 and len(set(names))==1512
+expected.update([phosphor/'index.json',phosphor/'LICENSE.txt'])
+for style in ['regular','thin','light','bold','fill','duotone']:
+    expected.update(phosphor/style/(name+'.svg') for name in names)
 assert {p for p in plugin.rglob('*') if p.is_file()}==expected
-dest=base.parent/'YT_Icons_0.3.0-beta.1.zip'
+dest=base.parent/'YT_Icons_0.4.0-beta.1.zip'
 with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as z:
     for p in sorted(expected):z.write(p,p.relative_to(base))
 with zipfile.ZipFile(dest) as z:
     assert z.testzip() is None
-    assert len(z.namelist())==8762
+    assert len(z.namelist())==17836
     for p in expected:assert z.read(str(p.relative_to(base)))==p.read_bytes()
 print(dest)

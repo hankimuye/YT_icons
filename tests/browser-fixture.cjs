@@ -41,7 +41,7 @@ const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><s
       res.writeHead(200,{'Content-Type':'text/javascript'});
       return res.end(fs.readFileSync(files[req.url]));
     }
-    if(/^\/(?:lucide|tabler\/(?:outline|filled))\/(?:[a-z0-9-]+\.svg|index\.json)$/.test(req.url)) {
+    if(/^\/(?:(?:lucide|tabler\/(?:outline|filled)|phosphor)\/index\.json|(?:lucide|tabler\/(?:outline|filled)|phosphor\/(?:regular|thin|light|bold|fill|duotone))\/[a-z0-9-]+\.svg)$/.test(req.url)) {
       const p=path.join(iconDir,req.url.slice(1));
       if(!fs.existsSync(p)){res.writeHead(404);return res.end();}
       res.writeHead(200,{'Content-Type':p.endsWith('.svg')?'image/svg+xml':'application/json'});return res.end(fs.readFileSync(p));
@@ -57,7 +57,7 @@ const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><s
     const errors=[];
     page.on('pageerror',error=>errors.push(String(error)));
     await page.goto(base+'/editor');
-    await page.getByText('8758 icons').waitFor();
+    await page.getByText('17830 icons').waitFor();
     assert.equal(await page.getByRole('button',{name:'Select Lighthouse'}).count(),1);
     await page.getByRole('searchbox').fill('book open');
     await page.getByRole('button',{name:'Select book open (Lucide)',exact:true}).click();
@@ -66,6 +66,10 @@ const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><s
     await page.getByRole('searchbox').fill('heart');
     await page.getByRole('button',{name:'Select heart (Tabler filled)',exact:true}).click();
     await page.waitForFunction(()=>document.body.dataset.selected==='yti-tabler-filled-heart');
+    await page.getByRole('combobox',{name:'Icon collection'}).selectOption('phosphor-duotone');
+    await page.getByRole('searchbox').fill('heart');
+    await page.getByRole('button',{name:'Select heart (Phosphor duotone)',exact:true}).click();
+    await page.waitForFunction(()=>document.body.dataset.selected==='yti-phosphor-duotone-heart');
     await page.getByRole('searchbox').fill('impossible');
     assert.equal(await page.getByText('No matching icons.').count(),1);
     await page.goto(base+'/frontend');
