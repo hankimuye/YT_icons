@@ -18,7 +18,7 @@ modifying theme files. Tested by the owner on YOOtheme Pro 5.0.58.
 ## Installation
 
 Get the installable `YT_Icons_1.0.1.zip` package from
-[GitHub Releases](https://github.com/hankimuye/YT_icons/releases) once published
+[GitHub Releases](https://github.com/hankimuye/YT_icons/releases) 
 (not the GitHub-generated source archive). Back up the WordPress database and test on staging first.
 In WordPress, choose Plugins > Add New Plugin > Upload Plugin, select the ZIP
 and activate or replace the previous YT Icons version.
@@ -57,7 +57,7 @@ See [release verification and limitations](docs/release-1.0.1.md).
 
 Third-party icon licences: Lucide ISC / Feather MIT; Tabler MIT; legacy
 Phosphor MIT. No proprietary YOOtheme code or assets are included.
-The plugin code and original branding are licensed under GPL-2.0-or-later.
+The plugin code and original branding are licensed under GPL-3.0-only.
 See [LICENSE](LICENSE). Each third-party collection retains its own licence
 and copyright notices. GitHub is the sole distribution channel; no automatic
 updates or paid edition are offered.
