@@ -31,4 +31,7 @@ check(sanitize_icon_svg(str_repeat(' ',65537))===null,'byte cap');
 check(sanitize_icon_svg(str_replace('0 0 24 12','0 0 0 12',$wrap($path)))===null,'zero viewBox');
 check(sanitize_icon_svg(str_replace('viewBox','unused',$wrap($path)))===null,'missing viewBox');
 check(sanitize_icon_svg($wrap('<path d="M1 1" stroke="&#117;rl(https://evil.test/)"/>'))===null,'encoded URL');
+check(sanitize_icon_svg($wrap('<path d="M1e999 1"/>'))===null,'non-finite path coordinate');
+check(sanitize_icon_svg($wrap('<path d="M1000001 1"/>'))===null,'out-of-bounds path coordinate');
+check(sanitize_icon_svg($wrap('<path d="M1-2L3.5.4Z"/>'))!==null,'compact path notation');
 echo "PASS $checks SVG checks\n";
