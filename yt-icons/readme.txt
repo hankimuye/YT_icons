@@ -1,11 +1,11 @@
 === YT Icons ===
-Version: 1.0.2
+Version: 1.0.3
 Requires at least: 6.1
 Requires PHP: 7.4 (DOM extension required for uploads)
 License: GPL-3.0-only
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Free community plugin for WordPress with YOOtheme Pro 5.0.58 or 5.0.59.
+Free community plugin for WordPress with YOOtheme Pro 5.0.58 or newer.
 
 == Collections ==
 Native Icons remains unchanged.
@@ -31,8 +31,8 @@ WordPress Settings > YT Icons: see installed WordPress, PHP and parent theme
 versions, supported theme version, DOM availability, custom icon count, and
 show/hide collection tabs. Hiding a tab never removes artwork or disables
 previously chosen icons on supported YOOtheme versions.
-The picker and plugin rendering are intentionally disabled on unqualified
-theme versions. Test YOOtheme updates on staging before production.
+The picker and plugin rendering remain enabled on newer theme versions.
+Versions 5.0.58 and 5.0.59 have been source-reviewed. Test updates on staging.
 
 == Testing ==
 1. Back up staging and upload the new ZIP, replacing the existing version.
@@ -53,4 +53,5 @@ Report security issues privately if available. See the repository SECURITY.md.
 Independent project; not an official YOOtheme product.
 
 == Changelog ==
-1.0.2: Add YOOtheme Pro 5.0.59 compatibility, retaining 5.0.58. No icon changes.
+1.0.3: Require 5.0.58 or newer, no upper version gate. No icon changes.
+1.0.2: Add YOOtheme Pro 5.0.59 compatibility, retaining 5.0.58.

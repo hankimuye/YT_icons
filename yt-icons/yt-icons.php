@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: YT Icons
- * Description: Native SVG icon collections for YOOtheme Pro 5.0.58 and 5.0.59.
- * Version: 1.0.2
+ * Description: Native SVG icon collections for YOOtheme Pro 5.0.58 or newer.
+ * Version: 1.0.3
  * Requires at least: 6.1
  * Requires PHP: 7.4
  * License: GPL-3.0-only
@@ -20,13 +20,14 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const VERSION = '1.0.2';
-const SUPPORTED_THEME_VERSIONS = ['5.0.58','5.0.59'];
+const VERSION = '1.0.3';
+const MIN_THEME_VERSION = '5.0.58';
+const LAST_REVIEWED_THEME_VERSION = '5.0.59';
 require_once __DIR__ . '/includes/custom.php';
 require_once __DIR__ . '/includes/settings.php';
 
 /**
- * The editor hook is qualified against the explicitly supported versions.
+ * The editor hook is qualified against YOOtheme Pro at or above the minimum required version.
  * Check the parent theme, so child themes work as well.
  */
 function supports_theme(): bool
@@ -34,7 +35,7 @@ function supports_theme(): bool
     $theme = wp_get_theme(get_template());
     return $theme->exists()
         && $theme->get('Name') === 'YOOtheme'
-        && in_array($theme->get('Version'), SUPPORTED_THEME_VERSIONS, true);
+        && version_compare((string)$theme->get('Version'), MIN_THEME_VERSION, '>=');
 }
 
 function print_script(string $context): void

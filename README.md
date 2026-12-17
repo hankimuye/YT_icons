@@ -17,16 +17,13 @@ modifying theme files. Tested by the owner on YOOtheme Pro 5.0.58; 5.0.59 source
 
 ## Installation
 
-Get the installable `YT_Icons_1.0.2.zip` package from
+Get the installable `YT_Icons_1.0.3.zip` package from
 [GitHub Releases](https://github.com/hankimuye/YT_icons/releases) 
 (not the GitHub-generated source archive). Back up the WordPress database and test on staging first.
 In WordPress, choose Plugins > Add New Plugin > Upload Plugin, select the ZIP
 and activate or replace the previous YT Icons version.
 
-**Important: YOOtheme Pro 5.0.58 and 5.0.59 (WordPress) are source-qualified.** On other
-theme versions the plugin deliberately disables both picker and rendering,
-so saved plugin icons may disappear visually until compatibility is restored.
-Before updating YOOtheme, check for a compatible YT Icons release. WordPress 6.1 and PHP 7.4 are declared
+**Requires YOOtheme Pro 5.0.58 or newer (WordPress).** Newer theme versions remain enabled; they are reviewed as released, not automatically certified compatible. Versions 5.0.58 and 5.0.59 have been source-reviewed. Test updates on staging. WordPress 6.1 and PHP 7.4 are declared
 minimums; those minimum runtime versions were not independently exercised.
 The PHP DOM extension is required for custom uploads and custom rendering.
 
@@ -53,7 +50,7 @@ python3 scripts/package.py
 A PHP runtime with DOM/XML and a modern Node.js runtime and Python 3.9+
 are needed for the development checks. The ZIP is written one directory
 above the checkout. The package includes upstream icon licence notices.
-See [release verification and limitations](docs/release-1.0.2.md).
+See [release verification and limitations](docs/release-1.0.3.md).
 
 Third-party icon licences: Lucide ISC / Feather MIT; Tabler MIT; legacy
 Phosphor MIT. No proprietary YOOtheme code or assets are included.

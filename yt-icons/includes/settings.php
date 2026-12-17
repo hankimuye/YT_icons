@@ -50,6 +50,7 @@ function render_settings_page(): void
     $theme=wp_get_theme(get_template());
     $detected=$theme->exists()?$theme->get('Name').' '.$theme->get('Version'):'Theme unavailable';
     $supported=supports_theme();
+    $reviewed=$supported && version_compare((string)$theme->get('Version'),LAST_REVIEWED_THEME_VERSION,'<=');
     $dom=class_exists('DOMDocument');
     $stored=picker_visibility();
     $counts=wp_count_posts(CUSTOM_TYPE);
@@ -64,14 +65,14 @@ function render_settings_page(): void
                 <tr><th scope="row">WordPress</th><td><?php echo esc_html(get_bloginfo('version')); ?></td></tr>
                 <tr><th scope="row">PHP</th><td><?php echo esc_html(PHP_VERSION); ?></td></tr>
                 <tr><th scope="row">Parent theme</th><td><?php echo esc_html($detected); ?></td></tr>
-                <tr><th scope="row">Supported theme</th><td>YOOtheme Pro <?php echo esc_html(implode(", ", SUPPORTED_THEME_VERSIONS)); ?></td></tr>
-                <tr><th scope="row">Compatibility status</th><td><?php echo $supported?'Supported':'Not qualified — plugin icon rendering and picker disabled'; ?></td></tr>
+                <tr><th scope="row">Minimum theme</th><td>YOOtheme Pro <?php echo esc_html(MIN_THEME_VERSION); ?> or newer</td></tr>
+                <tr><th scope="row">Compatibility status</th><td><?php echo $supported?($reviewed?'Enabled — reviewed version':'Enabled — newer release, compatibility review pending'):'Requires YOOtheme Pro 5.0.58 or newer'; ?></td></tr>
                 <tr><th scope="row">PHP DOM extension</th><td><?php echo $dom?'Available':'Unavailable — custom uploads and custom rendering disabled'; ?></td></tr>
                 <tr><th scope="row">My Icons</th><td><?php echo esc_html((string)(int)($counts->publish??0)); ?> / <?php echo esc_html((string)CUSTOM_LIMIT); ?></td></tr>
             </tbody>
         </table>
         <?php if (!$supported): ?>
-            <p><strong>Before upgrading YOOtheme:</strong> verify compatibility with the new version on a staging site. An unsupported version will not load plugin icons.</p>
+            <p><strong>Before upgrading YOOtheme:</strong> verify compatibility with the new version on a staging site. Versions below 5.0.58 and unrelated themes do not load plugin icons.</p>
         <?php endif; ?>
         <h2>Icon picker</h2>
         <p>Hide collections you do not need. Previously selected icons continue to render on supported versions, even when their tab is hidden.</p>

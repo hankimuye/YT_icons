@@ -1,6 +1,6 @@
 # Security
 
-This community project supports the current release on YOOtheme Pro 5.0.58 and 5.0.59
+This community project requires YOOtheme Pro 5.0.58 or newer; newer releases are reviewed when released
 for WordPress. There is no independent security audit or support SLA.
 
 For a suspected vulnerability, use GitHub's private security advisory
