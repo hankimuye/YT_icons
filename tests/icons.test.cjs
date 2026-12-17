@@ -17,7 +17,7 @@ const base='https://example.test/wp-content/plugins/yt-icons/assets/';
 function element(attrs,children=[]) {
   return {nodeType:1,getAttribute:name=>Object.hasOwn(attrs,name)?attrs[name]:null,querySelectorAll:()=>children};
 }
-function harness(context, delayed=false, body=element({})) {
+function harness(context, delayed=false, body=element({}),tabs=null) {
   let registrations=[], events=[], listeners=[], requests=[], observers=[];
   const window={};
   const setup=()=>{
@@ -25,7 +25,7 @@ function harness(context, delayed=false, body=element({})) {
     window.Vue={events:{on:(...args)=>events.push(args)}};
   };
   if(!delayed)setup();
-  const document={body,currentScript:{src:base+'icons.js',getAttribute:name=>({'data-yti-context':context,'data-yti-endpoint':'https://example.test/wp-admin/admin-ajax.php','data-yti-nonce':'testnonce','data-yti-manage':'1'}[name]??null)},readyState:'loading',
+  const document={body,currentScript:{src:base+'icons.js',getAttribute:name=>({'data-yti-context':context,'data-yti-endpoint':'https://example.test/wp-admin/admin-ajax.php','data-yti-nonce':'testnonce','data-yti-manage':'1','data-yti-tabs':tabs}[name]??null)},readyState:'loading',
     addEventListener(name,callback,options){listeners.push({name,callback,options});}};
   const fetch=async (url,options)=>{
     requests.push(url);
@@ -74,6 +74,16 @@ test('native tab appends without mutating other extensions',()=>{
   const h=harness('editor');const [name,cb,priority]=h.events[0];assert.equal(name,'iconsModalTabs');assert.equal(priority,-1000);
   const old=Object.freeze([{name:'Other'}]);const tabs=cb({result:old});assert.equal(tabs[0],old[0]);assert.deepEqual(Array.from(tabs,x=>x.name),['Other','Lucide','Tabler','My Icons']);assert.equal(old.length,1);
   assert.equal(cb({result:tabs}),undefined);assert.equal(cb({result:123}),undefined);
+});
+test('visibility settings hide only picker tabs; preserve old IDs and other extensions',async()=>{
+  const h=harness('editor',false,element({},[element({'uk-icon':'yti-lucide-book-open'}),element({'uk-icon':'yti-custom-12345678-1234-4123-8123-123456789abc'})]),'tabler');
+  const tabs=h.events[0][1]({result:[{name:'Native'}]});
+  assert.deepEqual(Array.from(tabs,t=>t.name),['Native','Tabler']);
+  await settle();
+  assert(h.registrations.some(r=>r[0]==='yti-lucide-book-open'));
+  assert(h.registrations.some(r=>r[0]==='yti-custom-12345678-1234-4123-8123-123456789abc'));
+  const allHidden=harness('editor',false,element({}),'');
+  assert.equal(allHidden.events[0][1]({result:[{name:'Native'}]}),undefined);
 });
 test('separate collections, name search, Tabler style and pagination',()=>{
   const h=harness('editor'),L=component(h),T=component(h,'Tabler');
