@@ -12,10 +12,11 @@ const files = {
   '/uikit.js': path.join(theme, 'vendor/assets/uikit/dist/js/uikit.js'),
   '/uikit-icons.js': path.join(theme, 'vendor/assets/uikit/dist/js/uikit-icons.js'),
   '/vue.js': path.join(theme, 'assets/admin/js/vue.js'),
-  '/icons.js': path.join(__dirname, '../yt-icons/assets/icons.js')
+  '/icons.js': path.join(__dirname, '../yt-icons/assets/icons.js'),
+  '/picker.css': path.join(__dirname, '../yt-icons/assets/picker.css')
 };
 const iconDir=path.join(__dirname,'../yt-icons/assets');
-const editor = `<!doctype html><html><head>
+const editor = `<!doctype html><html><head><link rel="stylesheet" href="/picker.css">
 <script defer src="/uikit.js"></script><script defer src="/uikit-icons.js"></script>
 <script type="module">
 import Vue from '/vue.js';
@@ -43,7 +44,7 @@ const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><s
       return res.end(JSON.stringify({success:true,data:req.method==='POST'?[row]:{svg:'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><g transform="translate(1 1)"><path d="M1 1L12 12L2 10Z"/></g></svg>'}}));
     }
     if(files[req.url]){
-      res.writeHead(200,{'Content-Type':'text/javascript'});
+      res.writeHead(200,{'Content-Type':req.url.endsWith('.css')?'text/css':'text/javascript'});
       return res.end(fs.readFileSync(files[req.url]));
     }
     if(/^\/(?:(?:lucide|tabler\/(?:outline|filled)|phosphor)\/index\.json|(?:lucide|tabler\/(?:outline|filled)|phosphor\/(?:regular|thin|light|bold|fill|duotone))\/[a-z0-9-]+\.svg)$/.test(req.url)) {
@@ -64,7 +65,12 @@ const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><s
     await page.goto(base+'/editor');
     await page.getByText('1695 icons').waitFor();
     await page.getByRole('searchbox').fill('book open');
-    await page.getByRole('button',{name:'Select book open (Lucide)',exact:true}).click();
+    const book=page.getByRole('button',{name:'Select book open (Lucide)',exact:true});
+    await book.focus();
+    await page.locator('.yti-icon-name').getByText('book open (Lucide)',{exact:true}).waitFor();
+    assert.equal(await book.innerText(),'');
+    assert.equal(await book.locator('.yti-preview').evaluate(el=>getComputedStyle(el).width),'36px');
+    await book.click();
     await page.waitForFunction(()=>document.body.dataset.selected==='yti-lucide-book-open');
     await page.goto(base+'/editor?tab=Tabler');
     await page.getByText('7059 icons').waitFor();
