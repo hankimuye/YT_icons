@@ -17,7 +17,7 @@ expected.update([phosphor/'index.json',phosphor/'LICENSE.txt'])
 for style in ['regular','thin','light','bold','fill','duotone']:
     expected.update(phosphor/style/(name+'.svg') for name in names)
 assert {p for p in plugin.rglob('*') if p.is_file()}==expected
-dest=base.parent/'YT_Icons_0.9.0-rc.2.zip'
+dest=base.parent/'YT_Icons_1.0.0.zip'
 with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as z:
     for p in sorted(expected):z.write(p,p.relative_to(base))
 with zipfile.ZipFile(dest) as z:
