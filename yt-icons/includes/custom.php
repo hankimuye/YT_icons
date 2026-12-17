@@ -28,11 +28,11 @@ function custom_guard(bool $write): void
     if (($write && !current_user_can('manage_options')) || (!$write && !can_list_icons())) {
         wp_send_json_error(['message'=>'Insufficient permission.'],403);
     }
-    if (!check_ajax_referer('yti_custom_icons','nonce',false)) {
-        wp_send_json_error(['message'=>'Session expired. Reload the builder.'],403);
-    }
-    if ($write && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         wp_send_json_error(['message'=>'POST required.'],405);
+    }
+    if (!isset($_POST['nonce']) || !is_string($_POST['nonce']) || !wp_verify_nonce(wp_unslash($_POST['nonce']),'yti_custom_icons')) {
+        wp_send_json_error(['message'=>'Session expired. Reload the builder.'],403);
     }
 }
 function custom_uuid($value): ?string
@@ -75,8 +75,10 @@ function upload_custom_icon(): void
     if ($size===false || $size<1 || $size>MAX_SVG_BYTES) {
         wp_send_json_error(['message'=>'SVG files must be 64 KiB or smaller.'],400);
     }
+    $theme_color=$_POST['theme_color']??'1';
+    if (!in_array($theme_color,['0','1'],true)) wp_send_json_error(['message'=>'Invalid colour setting.'],400);
     $raw=file_get_contents($file['tmp_name'],false,null,0,MAX_SVG_BYTES+1);
-    $safe=is_string($raw)?sanitize_icon_svg($raw,($_POST['theme_color']??'1')!=='0'):null;
+    $safe=is_string($raw)?sanitize_icon_svg($raw,$theme_color==='1'):null;
     if ($safe===null) {
         wp_send_json_error(['message'=>'Unsupported SVG. Use simple vector paths/shapes and a viewBox; no embedded CSS, links, gradients or scripts.'],400);
     }
@@ -89,7 +91,7 @@ function upload_custom_icon(): void
     if ($name==='') $name='Custom icon';
     $uuid=wp_generate_uuid4();
     $post_id=wp_insert_post(['post_type'=>CUSTOM_TYPE,'post_status'=>'publish','post_name'=>$uuid,
-        'post_title'=>$name,'post_author'=>get_current_user_id()],true);
+        'post_title'=>wp_slash($name),'post_author'=>get_current_user_id()],true);
     if (is_wp_error($post_id) || !$post_id) {
         wp_send_json_error(['message'=>'Unable to store the icon.'],500);
     }
@@ -111,7 +113,7 @@ function update_custom_icon(): void
     $title=wp_html_excerpt(sanitize_text_field(wp_unslash($title)),100,'');
     $keywords=wp_html_excerpt(sanitize_text_field(wp_unslash($keywords)),300,'');
     if ($title==='') wp_send_json_error(['message'=>'Enter an icon name.'],400);
-    $result=wp_update_post(['ID'=>$post->ID,'post_title'=>$title,'post_name'=>$uuid],true);
+    $result=wp_update_post(['ID'=>$post->ID,'post_title'=>wp_slash($title),'post_name'=>$uuid],true);
     if (is_wp_error($result)||!$result) wp_send_json_error(['message'=>'Unable to update the icon.'],500);
     update_post_meta($post->ID,'_yti_keywords',wp_slash($keywords));
     wp_send_json_success(custom_label(get_post($post->ID)));
