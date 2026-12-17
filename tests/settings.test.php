@@ -35,6 +35,8 @@ ob_start();print_editor();$editor=ob_get_clean();
 check(strpos($editor,'data-yti-tabs=""')!==false && strpos($editor,'data-yti-nonce="testnonce"')!==false,'editor visibility and nonce');
 ob_start();print_frontend();$front=ob_get_clean();
 check(strpos($front,'data-yti-tabs="lucide,tabler,custom"')!==false && strpos($front,'data-yti-nonce=""')!==false,'frontend unaffected and no nonce');
+check(strpos($editor,'picker.css?ver=0.9.0-rc.2')!==false,'editor CSS loaded and versioned');
+check(strpos($front,'picker.css')===false,'no frontend CSS');
 $themeVersion='5.0.59';check(!supports_theme(),'unknown version rejected');
 ob_start();print_editor();print_frontend();$unsupported=ob_get_clean();
 check($unsupported==='','unsupported theme scripts disabled');
