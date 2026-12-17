@@ -1,9 +1,9 @@
 === YT Icons ===
-Version: 0.5.0-beta.1
+Version: 0.9.0-rc.1
 Requires at least: 6.1
 Requires PHP: 7.4 (DOM extension required for uploads)
 
-Beta for WordPress with YOOtheme Pro 5.0.58 only.
+Release candidate for WordPress with YOOtheme Pro 5.0.58 only.
 
 == Collections ==
 Native Icons remains unchanged.
@@ -22,6 +22,14 @@ Custom artwork can be accessed publicly by its UUID, as required for display.
 Back up the database. Deletion, replacement and export are not provided.
 No unrestricted SVG upload is enabled in the WordPress Media Library.
 
+== Settings ==
+WordPress Settings > YT Icons: see installed WordPress, PHP and parent theme
+versions, supported theme version, DOM availability, custom icon count, and
+show/hide collection tabs. Hiding a tab never removes artwork or disables
+previously chosen icons on supported YOOtheme versions.
+The picker and plugin rendering are intentionally disabled on unqualified
+theme versions. Test YOOtheme updates on staging before production.
+
 == Testing ==
 1. Back up staging and upload the new ZIP, replacing the existing version.
 2. Open a native icon field. Confirm Icons, Lucide, Tabler and My Icons tabs.
@@ -30,4 +38,7 @@ No unrestricted SVG upload is enabled in the WordPress Media Library.
 5. Rename an uploaded icon and add keywords; verify earlier layouts still work.
 6. Confirm native and previously selected legacy icons render after upgrade.
 7. Test a rejected SVG and a non-admin account, check PHP/browser logs.
+8. Go to Settings > YT Icons, hide Lucide, save, reopen the builder and verify
+   the Lucide tab is gone but previously selected Lucide icons still render.
+9. Restore all tabs and verify your earlier custom uploads remain present.
 Installation extracts over 17,000 files; server upload limits may apply.
