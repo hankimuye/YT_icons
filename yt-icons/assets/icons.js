@@ -1,4 +1,4 @@
-/* YT Icons v0.4.0-beta.1 — Lucide, Tabler and Phosphor. */
+/* YT Icons v0.5.0-beta.1 — Lucide, Tabler and My Icons. */
 (function () {
     'use strict';
 
@@ -27,6 +27,46 @@
         }))
     ]);
     const namePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+    const customPattern = /^yti-custom-([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/;
+    const endpoint = script.getAttribute('data-yti-endpoint');
+    const nonce = script.getAttribute('data-yti-nonce');
+    const canManage = script.getAttribute('data-yti-manage') === '1';
+    async function readResponse(response) {
+        const payload = await response.json();
+        if (!response.ok || payload.success !== true) throw Error(payload.data?.message || 'Request failed. Reload the builder and try again.');
+        return payload.data;
+    }
+    async function ajax(action, fields = {}, file) {
+        if (!endpoint || !nonce) throw Error('Reload the builder to continue.');
+        const body = new FormData();
+        body.append('action',action); body.append('nonce',nonce);
+        for (const [key,value] of Object.entries(fields)) body.append(key,value);
+        if (file) body.append('svg',file);
+        return readResponse(await fetch(endpoint,{method:'POST',credentials:'same-origin',body}));
+    }
+    function customRow(row) {
+        if (!row || !customPattern.test(row.id) || typeof row.label !== 'string' || typeof row.keywords !== 'string') throw Error('Invalid icon record.');
+        return row;
+    }
+    function validateCustomSvg(svg) {
+        if (typeof svg !== 'string' || svg.length > 65536 || svg.includes('<!')) throw Error('Invalid SVG');
+        const doc = new DOMParser().parseFromString(svg,'image/svg+xml'), root=doc.documentElement;
+        const tags = new Set(['svg','g','path','circle','ellipse','rect','line','polygon','polyline']);
+        const attrs = new Set('d points fill stroke fill-rule clip-rule stroke-linecap stroke-linejoin transform opacity fill-opacity stroke-opacity x y x1 y1 x2 y2 cx cy r rx ry width height stroke-width stroke-miterlimit'.split(' '));
+        let count=0;
+        function safe(el,depth) {
+            if (++count>512 || depth>16 || !tags.has(el.localName) || el.namespaceURI!=='http://www.w3.org/2000/svg' || (depth>0 && el.localName==='svg')) return false;
+            for (const a of el.attributes) {
+                if (depth===0 && a.name==='xmlns' && a.value==='http://www.w3.org/2000/svg') continue;
+                if (a.namespaceURI || !(attrs.has(a.name) || (depth===0 && a.name==='viewBox'))) return false;
+                if (['fill','stroke'].includes(a.name) && !/^(?:none|currentColor|#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|[a-z]{1,24})$/i.test(a.value)) return false;
+                if (!['fill','stroke'].includes(a.name) && /[<>;&]/.test(a.value)) return false;
+            }
+            return [...el.children].every(child=>safe(child,depth+1));
+        }
+        if (doc.doctype || doc.querySelector('parsererror') || root.localName!=='svg' || !safe(root,0)) throw Error('Invalid SVG');
+        return root.outerHTML;
+    }
     const cache = new Map();
     const indexes = new Map();
     const pageSize = 96;
@@ -73,6 +113,20 @@
     // No directory paths or arbitrary remote URLs accepted from saved layouts.
     function ensureIcon(id) {
         if (Object.hasOwn(entries,id)) return Promise.resolve(true);
+        const custom = id.match(customPattern);
+        if (custom) {
+            if (!endpoint || !registerIcons()) return Promise.resolve(false);
+            if (!cache.has(id)) {
+                const url = new URL(endpoint,script.src);
+                url.searchParams.set('action','yti_custom_svg');
+                url.searchParams.set('id',custom[1]);
+                cache.set(id,fetch(url.href,{credentials:'same-origin'})
+                    .then(readResponse).then(data=>{
+                        window.UIkit.icon.add(id,validateCustomSvg(data.svg)); return true;
+                    }).catch(()=>{cache.delete(id);return false;}));
+            }
+            return cache.get(id);
+        }
         const source=sourceFor(id);
         if(!source)return Promise.resolve(false);
         const name = id.slice(source.prefix.length);
@@ -113,7 +167,7 @@
         const explicit = el.getAttribute('icon');
         const match = flag.match(/(?:^|;)\s*icon\s*:\s*([^;]+)/);
         const id = (match ? match[1] : explicit || flag).trim();
-        return sourceFor(id) ? [id] : [];
+        return sourceFor(id) || customPattern.test(id) ? [id] : [];
     }
     const selector = '[uk-icon],[data-uk-icon]';
     function scan(root) {
@@ -135,12 +189,12 @@
         observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['uk-icon','data-uk-icon','icon']});
     }
 
-    const Collection = {
+    function makeCollection(family) { return {
         name: 'YtIconsCollection',
-        data() { return { search:'', collection:'all', loaded:{}, loading:true, failed:[], page:1, selecting:false, selectionFailed:false }; },
+        data() { return { search:'', collection:family, loaded:{}, loading:true, failed:[], page:1, selecting:false, selectionFailed:false }; },
         async mounted() {
             const loaded={}, failed=[];
-            await Promise.all(sources.map(async source=>{
+            await Promise.all(sources.filter(source=>source.family===family).map(async source=>{
                 try { loaded[source.key]=await fetchIndex(source); }
                 catch { failed.push(source.label); }
             }));
@@ -150,9 +204,8 @@
             results() {
                 const terms = this.search.toLowerCase().trim().split(/\s+/).filter(Boolean);
                 const found=[];
-                if(this.collection==='all'||this.collection==='test')for(const icon of catalog)found.push({...icon,collection:'test'});
                 for(const source of sources) {
-                    if(this.collection!=='all'&&this.collection!==source.key&&this.collection!==source.family)continue;
+                    if(source.family!==family || (this.collection!==source.key&&this.collection!==family))continue;
                     for(const [name,keywords] of this.loaded[source.key]||[]) found.push({
                         id:source.prefix+name,label:name.replaceAll('-',' '),keywords:source.label+' '+keywords,
                         collection:source.key,source,name
@@ -181,17 +234,10 @@
                     h('input',{class:'uk-input',style:{flex:'1',minWidth:'180px'},
                         attrs:{type:'search',placeholder:'Search icons',autofocus:true,'aria-label':'Search icons'},
                         domProps:{value:this.search},on:{input:e=>{this.search=e.target.value;this.page=1;}}}),
-                    h('select',{class:'uk-select',style:{width:'205px'},attrs:{'aria-label':'Icon collection'},
+                    family==='tabler' ? h('select',{class:'uk-select',style:{width:'205px'},attrs:{'aria-label':'Icon style'},
                         domProps:{value:this.collection},on:{change:e=>{this.collection=e.target.value;this.page=1;}}},
-                        [
-                            h('option',{attrs:{value:'all'}},'All collections'),
-                            h('option',{attrs:{value:'lucide'}},'Lucide'),
-                            ...['tabler','phosphor'].map(family=>h('optgroup',{attrs:{label:family==='tabler'?'Tabler':'Phosphor'}},[
-                                h('option',{attrs:{value:family}},'All '+(family==='tabler'?'Tabler':'Phosphor')),
-                                ...sources.filter(source=>source.family===family).map(source=>h('option',{attrs:{value:source.key}},source.label))
-                            ])),
-                            h('option',{attrs:{value:'test'}},'Test icons')
-                        ])
+                        [h('option',{attrs:{value:'tabler'}},'All styles'),
+                         ...sources.filter(source=>source.family==='tabler').map(source=>h('option',{attrs:{value:source.key}},source.filled?'Filled':'Outline'))]) : null
                 ]),
                 h('p',{class:'uk-text-meta',attrs:{role:'status'}},this.loading?'Loading collection…':count+(count===1?' icon':' icons')),
                 this.failed.length?h('p',{attrs:{role:'alert'}},'Unavailable: '+this.failed.join(', ')+'. Reopen the picker to retry.'):null,
@@ -205,7 +251,7 @@
                         icon.source ? h('img',{style:{width:'28px',height:'28px'},attrs:{src:iconUrl(icon.source,icon.name),alt:'',loading:'lazy',width:'28',height:'28'}})
                             :h('span',{attrs:{'uk-icon':'icon: '+icon.id+'; ratio: 1.4','aria-hidden':'true'}}),
                         h('span',{style:{display:'block',fontSize:'10px',marginTop:'5px',overflowWrap:'anywhere'}},icon.label),
-                        (this.collection==='all'||this.collection==='tabler'||this.collection==='phosphor')&&icon.source?h('span',{style:{display:'block',fontSize:'9px',opacity:0.75}},icon.source.label):null
+                        this.collection==='tabler'&&icon.source?h('span',{style:{display:'block',fontSize:'9px',opacity:0.75}},icon.source.label):null
                     ]))) : !this.loading?h('p','No matching icons.'):null,
                 this.pages>1 ? h('div',{style:{display:'flex',alignItems:'center',justifyContent:'center',gap:'12px',marginTop:'12px'}},[
                     h('button',{class:'uk-button uk-button-default uk-button-small',attrs:{type:'button',disabled:this.page<=1},on:{click:()=>{this.page--;}}},'Previous'),
@@ -214,7 +260,88 @@
                 ]):null
             ]);
         }
+    }; }
+
+    const MyIcons = {
+        name:'YtIconsCustomCollection',
+        data(){return {rows:[],search:'',page:1,loading:true,busy:false,error:'',notice:'',themeColor:true,editing:null,label:'',keywords:'',selecting:false};},
+        async mounted(){
+            try {this.rows=(await ajax('yti_custom_list')).map(customRow);}
+            catch(e){this.error=e.message;}
+            finally{this.loading=false;}
+        },
+        computed:{
+            results(){
+                const terms=this.search.toLowerCase().trim().split(/\s+/).filter(Boolean);
+                return this.rows.filter(row=>terms.every(term=>(row.label+' '+row.keywords).toLowerCase().includes(term))).sort((a,b)=>a.label.localeCompare(b.label));
+            },
+            pages(){return Math.max(1,Math.ceil(this.results.length/pageSize));},
+            items(){return this.results.slice((this.page-1)*pageSize,this.page*pageSize);}
+        },
+        methods:{
+            async choose(row){
+                if(this.selecting)return;
+                this.selecting=true;this.error='';
+                if(await ensureIcon(row.id))this.$emit('select',row.id);
+                else this.error='Unable to load this icon. Please try again.';
+                this.selecting=false;
+            },
+            async upload(files){
+                if(!canManage||this.busy||!files.length)return;
+                this.busy=true;this.error='';this.notice='';
+                const errors=[];let added=0;
+                for(const file of files){
+                    try{
+                        if(!/\.svg$/i.test(file.name)||file.size>65536)throw Error('Choose a .svg file up to 64 KiB.');
+                        const row=customRow(await ajax('yti_custom_upload',{theme_color:this.themeColor?'1':'0'},file));
+                        this.rows.push(row);added++;
+                    }catch(e){errors.push(file.name+': '+e.message);}
+                }
+                this.search='';this.page=1;this.busy=false;
+                this.notice=added?added+' icon'+(added===1?'':'s')+' uploaded.':'';
+                this.error=errors.join(' | ');
+            },
+            edit(row){this.editing=row.id;this.label=row.label;this.keywords=row.keywords;this.error='';},
+            async save(){
+                if(!canManage||this.busy||!this.editing)return;
+                this.busy=true;this.error='';
+                try{
+                    const row=customRow(await ajax('yti_custom_update',{id:this.editing.slice(11),label:this.label,keywords:this.keywords}));
+                    this.rows=this.rows.map(r=>r.id===row.id?row:r);this.editing=null;this.page=1;this.notice='Icon details saved.';
+                }catch(e){this.error=e.message;}
+                finally{this.busy=false;}
+            }
+        },
+        render(h){
+            const button=(label,click,disabled=false)=>h('button',{class:'uk-button uk-button-default uk-button-small',attrs:{type:'button',disabled},on:{click}},label);
+            const field=(label,value,update,maxlength)=>h('label',{style:{display:'block',flex:'1'}},[label,h('input',{class:'uk-input',attrs:{maxlength},domProps:{value},on:{input:e=>update(e.target.value)}})]);
+            return h('section',{attrs:{'aria-label':'My Icons'}},[
+                canManage?h('div',{style:{marginBottom:'16px'}},[
+                    h('label',{style:{display:'block',marginBottom:'8px'}},['Upload SVG icons',h('input',{class:'uk-input',attrs:{type:'file',accept:'.svg,image/svg+xml',multiple:true,disabled:this.busy||this.loading},on:{change:e=>{const files=Array.from(e.target.files);e.target.value='';void this.upload(files);}}})]),
+                    h('label',[h('input',{class:'uk-checkbox',attrs:{type:'checkbox',disabled:this.busy},domProps:{checked:this.themeColor},on:{change:e=>{this.themeColor=e.target.checked;}}}),' Use theme color']),
+                    h('p',{class:'uk-text-meta'},'Simple SVG paths and shapes, max. 64 KiB per file; up to 300 icons. Uploaded artwork can be displayed publicly.')
+                ]):null,
+                h('input',{class:'uk-input',attrs:{type:'search',placeholder:'Search my icons','aria-label':'Search my icons'},domProps:{value:this.search},on:{input:e=>{this.search=e.target.value;this.page=1;}}}),
+                h('p',{class:'uk-text-meta',attrs:{role:'status'}},this.loading?'Loading icons…':this.busy?'Saving…':this.results.length+' icons'),
+                this.error?h('p',{attrs:{role:'alert'}},this.error):null,
+                this.notice?h('p',{attrs:{role:'status'}},this.notice):null,
+                this.editing&&canManage?h('div',{style:{display:'flex',gap:'8px',alignItems:'end',flexWrap:'wrap',marginBottom:'12px'}},[
+                    field('Name',this.label,v=>{this.label=v;},100),field('Keywords',this.keywords,v=>{this.keywords=v;},300),
+                    button('Save',()=>this.save(),this.busy||!this.label.trim()),button('Cancel',()=>{this.editing=null;},this.busy)
+                ]):null,
+                this.items.length?h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(100px,1fr))',gap:'8px',maxHeight:'46vh',overflowY:'auto'}},this.items.map(row=>h('div',{key:row.id},[
+                    h('button',{class:'uk-button uk-button-default',style:{width:'100%',minHeight:'75px',padding:'8px 4px',lineHeight:'1.2',borderRadius:'4px',textTransform:'none'},attrs:{type:'button','aria-label':'Select '+row.label,disabled:this.selecting},on:{click:()=>this.choose(row)}},[
+                        h('span',{attrs:{'uk-icon':'icon: '+row.id+'; ratio: 1.4','aria-hidden':'true'}}),
+                        h('span',{style:{display:'block',fontSize:'10px',marginTop:'5px',overflowWrap:'anywhere'}},row.label)
+                    ]),canManage?button('Edit',()=>this.edit(row),this.busy):null
+                ]))):!this.loading?h('p',this.rows.length?'No matching icons.':'No custom icons yet.'):null,
+                this.pages>1?h('div',{style:{display:'flex',justifyContent:'center',alignItems:'center',gap:'12px',marginTop:'12px'}},[
+                    button('Previous',()=>{this.page--;},this.page<=1),h('span','Page '+this.page+' of '+this.pages),button('Next',()=>{this.page++;},this.page>=this.pages)
+                ]):null
+            ]);
+        }
     };
+    const pickerTabs=[{name:'Lucide',component:makeCollection('lucide')},{name:'Tabler',component:makeCollection('tabler')},{name:'My Icons',component:MyIcons}];
 
     function registerPicker() {
         if (pickerReady || !iconsReady || context !== 'editor') return;
@@ -224,8 +351,8 @@
             const prior=event && event.result;
             if (prior!==undefined && !Array.isArray(prior)) return;
             const tabs=prior||[];
-            if (tabs.some(tab=>tab && tab.name==='YT Icons')) return;
-            return [...tabs,{name:'YT Icons',component:Collection}];
+            const added=pickerTabs.filter(candidate=>!tabs.some(tab=>tab && tab.name===candidate.name));
+            if(added.length)return [...tabs,...added];
         },-1000);
         pickerReady=true;
     }

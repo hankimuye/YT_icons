@@ -2,7 +2,7 @@
 /**
  * Plugin Name: YT Icons
  * Description: Native SVG icon collections (beta) for YOOtheme Pro 5.0.58.
- * Version: 0.4.0-beta.1
+ * Version: 0.5.0-beta.1
  * Requires at least: 6.1
  * Requires PHP: 7.4
  * Text Domain: yt-icons
@@ -13,6 +13,8 @@ namespace YTIcons;
 if (!defined('ABSPATH')) {
     exit;
 }
+
+require_once __DIR__ . '/includes/custom.php';
 
 /**
  * The editor hook is qualified against one exact version only.
@@ -32,13 +34,16 @@ function print_script(string $context): void
         return;
     }
     $src = plugins_url('assets/icons.js', __FILE__);
-    $src = add_query_arg('ver', '0.4.0-beta.1', $src);
+    $src = add_query_arg('ver', '0.5.0-beta.1', $src);
     // A classic, non-deferred script registers before DOMContentLoaded.
     // The editor's Vue event bus is available after its module executes.
     printf(
-        '<script src="%s" data-yti-context="%s"></script>' . "\n",
+        '<script src="%s" data-yti-context="%s" data-yti-endpoint="%s" data-yti-nonce="%s" data-yti-manage="%s"></script>' . "\n",
         esc_url($src),
-        esc_attr($context)
+        esc_attr($context),
+        esc_url(admin_url('admin-ajax.php')),
+        esc_attr($context === 'editor' ? wp_create_nonce('yti_custom_icons') : ''),
+        esc_attr($context === 'editor' && current_user_can('manage_options') ? '1' : '0')
     );
 }
 
