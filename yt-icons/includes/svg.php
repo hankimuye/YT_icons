@@ -24,7 +24,14 @@ function svg_number_list(string $value, ?int $count = null): ?array
 function safe_svg_attribute(string $name, string $value, bool $theme_color): ?string
 {
     if ($name === 'd') {
-        return $value !== '' && preg_match('/^[MmZzLlHhVvCcSsQqTtAa0-9eE+.,\s-]+$/D', $value) ? $value : null;
+        if ($value === '' || !preg_match('/^[MmZzLlHhVvCcSsQqTtAa0-9eE+.,\s-]+$/D',$value)) return null;
+        // Bound path coordinates just as for other geometry. Compact notation
+        // (e.g. M10-20) and scientific notation remain supported.
+        preg_match_all('/[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/',$value,$numbers);
+        foreach ($numbers[0] as $number) {
+            if (!is_finite((float)$number) || abs((float)$number)>1000000) return null;
+        }
+        return $value;
     }
     if ($name === 'points') {
         $parts = svg_number_list($value);
