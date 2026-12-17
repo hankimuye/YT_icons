@@ -1,4 +1,4 @@
-/* YT Icons v0.2.0-beta.1 — test collection and Lucide 1.8.0. */
+/* YT Icons v0.3.0-beta.1 — test, Lucide 1.8.0 and Tabler 3.59.0. */
 (function () {
     'use strict';
 
@@ -16,12 +16,16 @@
     ]);
     const entries = Object.fromEntries(catalog.map(icon => [icon.id, icon.svg]));
 
-    const base = new URL('lucide/', script.src);
-    const prefix = 'yti-lucide-';
+    const sources = Object.freeze([
+        { key:'lucide', label:'Lucide', prefix:'yti-lucide-', base:new URL('lucide/',script.src), count:1695, filled:false, metadata:false },
+        { key:'tabler-outline', label:'Tabler outline', prefix:'yti-tabler-outline-', base:new URL('tabler/outline/',script.src), count:5683, filled:false, metadata:true },
+        { key:'tabler-filled', label:'Tabler filled', prefix:'yti-tabler-filled-', base:new URL('tabler/filled/',script.src), count:1376, filled:true, metadata:true }
+    ]);
     const namePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
     const cache = new Map();
+    const indexes = new Map();
     const pageSize = 96;
-    let indexPromise;
+    const sourceFor = id => sources.find(source => id.startsWith(source.prefix));
     let iconsReady = false;
     let pickerReady = false;
     let observer;
@@ -34,32 +38,41 @@
         return true;
     }
 
-    function iconUrl(name) {
-        return new URL(name + '.svg', base).href;
+    function iconUrl(source,name) {
+        return new URL(name + '.svg', source.base).href;
     }
-    function fetchIndex() {
-        if (!indexPromise) {
-            indexPromise = fetch(new URL('index.json',base).href, {credentials: 'same-origin'})
-                .then(r => { if (!r.ok) throw Error('Index unavailable'); return r.json(); })
-                .then(names => {
-                    if (!Array.isArray(names) || names.length !== 1695 ||
-                        names.some(n => typeof n !== 'string' || !namePattern.test(n)) ||
-                        new Set(names).size !== names.length) throw Error('Invalid Lucide index');
-                    return names;
-                }).catch(err => { indexPromise = undefined; throw err; });
+    function fetchIndex(source) {
+        if (!indexes.has(source.key)) {
+            const promise = fetch(new URL('index.json',source.base).href,{credentials:'same-origin'})
+                .then(r=>{if(!r.ok)throw Error('Index unavailable');return r.json();})
+                .then(rows=>{
+                    if(!Array.isArray(rows)||rows.length!==source.count)throw Error('Invalid collection index');
+                    const valid=rows.map(row=>{
+                        if(source.metadata){
+                            if(!Array.isArray(row)||row.length!==2||typeof row[0]!=='string'||typeof row[1]!=='string')throw Error('Invalid metadata');
+                            return row;
+                        }
+                        if(typeof row!=='string')throw Error('Invalid icon name');
+                        return [row,''];
+                    });
+                    if(valid.some(([name])=>!namePattern.test(name)||name.length>100)||new Set(valid.map(row=>row[0])).size!==valid.length)throw Error('Invalid collection names');
+                    return valid;
+                }).catch(err=>{indexes.delete(source.key);throw err;});
+            indexes.set(source.key,promise);
         }
-        return indexPromise;
+        return indexes.get(source.key);
     }
 
     // Only the requested, locally bundled SVG is fetched on public pages.
     // No directory paths or arbitrary remote URLs accepted from saved layouts.
     function ensureIcon(id) {
         if (Object.hasOwn(entries,id)) return Promise.resolve(true);
-        if (!id.startsWith(prefix)) return Promise.resolve(false);
-        const name = id.slice(prefix.length);
+        const source=sourceFor(id);
+        if(!source)return Promise.resolve(false);
+        const name = id.slice(source.prefix.length);
         if (!namePattern.test(name) || name.length > 100 || !registerIcons()) return Promise.resolve(false);
         if (!cache.has(id)) {
-            const request = fetch(iconUrl(name), {credentials:'same-origin'})
+            const request = fetch(iconUrl(source,name), {credentials:'same-origin'})
                 .then(r => { if (!r.ok) throw Error('Icon unavailable'); return r.text(); })
                 .then(svg => {
                     // Registry takes SVG markup; verify the exact allowed markup
@@ -67,15 +80,17 @@
                     const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
                     const root = doc.documentElement;
                     const allowed = new Set(['path','circle','rect','polyline','line','ellipse','polygon']);
-                    const innerAttrs = new Set(['d','cx','cy','r','width','height','x','y','rx','ry','points','x1','x2','y1','y2','fill']);
+                    const innerAttrs = new Set(['d','cx','cy','r','width','height','x','y','rx','ry','points','x1','x2','y1','y2','fill','stroke','opacity']);
                     const outerAttrs = new Set(['xmlns','width','height','viewBox','fill','stroke','stroke-width','stroke-linecap','stroke-linejoin']);
                     if (root.localName !== 'svg' || root.namespaceURI !== 'http://www.w3.org/2000/svg' ||
                         doc.doctype || doc.querySelector('parsererror') ||
                         [...root.attributes].some(a => !outerAttrs.has(a.name)) ||
                         [...root.children].some(el => !allowed.has(el.localName) || el.namespaceURI !== root.namespaceURI ||
                             el.children.length || [...el.attributes].some(a => !innerAttrs.has(a.name) ||
-                                (a.name === 'fill' && !['none','currentColor'].includes(a.value)))) ||
-                        root.getAttribute('stroke') !== 'currentColor' || root.getAttribute('fill') !== 'none') {
+                                (a.name === 'fill' && !['none','currentColor'].includes(a.value)) ||
+                                (a.name === 'stroke' && a.value !== 'none') ||
+                                (a.name === 'opacity' && !(Number(a.value)>=0 && Number(a.value)<=1)))) ||
+                        root.getAttribute('stroke') !== (source.filled ? null : 'currentColor') || root.getAttribute('fill') !== (source.filled ? 'currentColor' : 'none')) {
                         throw Error('Unexpected SVG');
                     }
                     window.UIkit.icon.add(id, root.outerHTML);
@@ -92,7 +107,7 @@
         const explicit = el.getAttribute('icon');
         const match = flag.match(/(?:^|;)\s*icon\s*:\s*([^;]+)/);
         const id = (match ? match[1] : explicit || flag).trim();
-        return id.startsWith(prefix) ? [id] : [];
+        return sourceFor(id) ? [id] : [];
     }
     const selector = '[uk-icon],[data-uk-icon]';
     function scan(root) {
@@ -116,19 +131,28 @@
 
     const Collection = {
         name: 'YtIconsCollection',
-        data() { return { search:'', collection:'all', names:[], loading:true, failed:false, page:1, selecting:false, selectionFailed:false }; },
-        mounted() {
-            fetchIndex().then(names => { this.names=names; }).catch(() => { this.failed=true; }).finally(() => { this.loading=false; });
+        data() { return { search:'', collection:'all', loaded:{}, loading:true, failed:[], page:1, selecting:false, selectionFailed:false }; },
+        async mounted() {
+            const loaded={}, failed=[];
+            await Promise.all(sources.map(async source=>{
+                try { loaded[source.key]=await fetchIndex(source); }
+                catch { failed.push(source.label); }
+            }));
+            this.loaded=loaded;this.failed=failed;this.loading=false;
         },
         computed: {
             results() {
                 const terms = this.search.toLowerCase().trim().split(/\s+/).filter(Boolean);
-                const found = [];
-                if (this.collection !== 'lucide') for (const icon of catalog) found.push({...icon, collection:'test'});
-                if (this.collection !== 'test') for (const name of this.names) found.push({
-                    id:prefix+name, label:name.replaceAll('-',' '), keywords:'lucide', collection:'lucide', name
-                });
-                return found.filter(icon => terms.every(term =>
+                const found=[];
+                if(this.collection==='all'||this.collection==='test')for(const icon of catalog)found.push({...icon,collection:'test'});
+                for(const source of sources) {
+                    if(this.collection!=='all'&&this.collection!==source.key)continue;
+                    for(const [name,keywords] of this.loaded[source.key]||[]) found.push({
+                        id:source.prefix+name,label:name.replaceAll('-',' '),keywords:source.label+' '+keywords,
+                        collection:source.key,source,name
+                    });
+                }
+                return found.filter(icon=>terms.every(term=>
                     (icon.id+' '+icon.label+' '+icon.keywords).toLowerCase().includes(term)));
             },
             pages() { return Math.max(1,Math.ceil(this.results.length/pageSize)); },
@@ -151,22 +175,23 @@
                     h('input',{class:'uk-input',style:{flex:'1',minWidth:'180px'},
                         attrs:{type:'search',placeholder:'Search icons',autofocus:true,'aria-label':'Search icons'},
                         domProps:{value:this.search},on:{input:e=>{this.search=e.target.value;this.page=1;}}}),
-                    h('select',{class:'uk-select',style:{width:'155px'},attrs:{'aria-label':'Icon collection'},
+                    h('select',{class:'uk-select',style:{width:'185px'},attrs:{'aria-label':'Icon collection'},
                         domProps:{value:this.collection},on:{change:e=>{this.collection=e.target.value;this.page=1;}}},
-                        [['all','All collections'],['lucide','Lucide'],['test','Test icons']].map(([value,label])=>h('option',{attrs:{value}},label)))
+                        [['all','All collections'],...sources.map(source=>[source.key,source.label]),['test','Test icons']].map(([value,label])=>h('option',{attrs:{value}},label)))
                 ]),
                 h('p',{class:'uk-text-meta',attrs:{role:'status'}},this.loading?'Loading collection…':count+(count===1?' icon':' icons')),
-                this.failed?h('p',{attrs:{role:'alert'}},'Lucide collection unavailable. Reopen the picker to retry.'):null,
+                this.failed.length?h('p',{attrs:{role:'alert'}},'Unavailable: '+this.failed.join(', ')+'. Reopen the picker to retry.'):null,
                 this.selectionFailed?h('p',{attrs:{role:'alert'}},'The selected icon could not be loaded. Reopen the builder to retry.'):null,
                 count ? h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(86px,1fr))',gap:'6px',maxHeight:'52vh',overflowY:'auto'}},
                     this.items.map(icon=>h('button',{
                         key:icon.id, class:'uk-button uk-button-default',style:{minHeight:'75px',padding:'8px 4px',lineHeight:'1.2',borderRadius:'4px',textTransform:'none'},
-                        attrs:{type:'button',title:icon.id,'aria-label':'Select '+icon.label,disabled:this.selecting},
+                        attrs:{type:'button',title:icon.id,'aria-label':'Select '+icon.label+(icon.source?' ('+icon.source.label+')':''),disabled:this.selecting},
                         on:{click:()=>this.choose(icon)}
                     },[
-                        icon.collection==='lucide' ? h('img',{style:{width:'28px',height:'28px'},attrs:{src:iconUrl(icon.name),alt:'',loading:'lazy',width:'28',height:'28'}})
+                        icon.source ? h('img',{style:{width:'28px',height:'28px'},attrs:{src:iconUrl(icon.source,icon.name),alt:'',loading:'lazy',width:'28',height:'28'}})
                             :h('span',{attrs:{'uk-icon':'icon: '+icon.id+'; ratio: 1.4','aria-hidden':'true'}}),
-                        h('span',{style:{display:'block',fontSize:'10px',marginTop:'5px',overflowWrap:'anywhere'}},icon.label)
+                        h('span',{style:{display:'block',fontSize:'10px',marginTop:'5px',overflowWrap:'anywhere'}},icon.label),
+                        this.collection==='all'&&icon.source?h('span',{style:{display:'block',fontSize:'9px',opacity:0.75}},icon.source.label):null
                     ]))) : !this.loading?h('p','No matching icons.'):null,
                 this.pages>1 ? h('div',{style:{display:'flex',alignItems:'center',justifyContent:'center',gap:'12px',marginTop:'12px'}},[
                     h('button',{class:'uk-button uk-button-default uk-button-small',attrs:{type:'button',disabled:this.page<=1},on:{click:()=>{this.page--;}}},'Previous'),
