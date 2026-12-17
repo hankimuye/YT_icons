@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: YT Icons
- * Description: Native SVG icon collections (beta) for YOOtheme Pro 5.0.58.
- * Version: 0.9.0-rc.2
+ * Description: Native SVG icon collections for YOOtheme Pro 5.0.58.
+ * Version: 1.0.0
  * Requires at least: 6.1
  * Requires PHP: 7.4
  * Text Domain: yt-icons
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const VERSION = '0.9.0-rc.2';
+const VERSION = '1.0.0';
 const SUPPORTED_THEME_VERSION = '5.0.58';
 require_once __DIR__ . '/includes/custom.php';
 require_once __DIR__ . '/includes/settings.php';
