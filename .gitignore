@@ -16,3 +16,6 @@ wp-config.php
 /dist/
 *.zip
 .DS_Store
+
+# Reproducible, generated Lucide pack
+/yt-icons/assets/lucide/

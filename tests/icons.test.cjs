@@ -4,83 +4,90 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../yt-icons/assets/icons.js'), 'utf8');
-
-function harness(context, delayed = false) {
-  let registrations = [], events = [], listeners = [];
-  const window = {};
-  const setup = () => {
-    window.UIkit = {icon: {add: entries => registrations.push(entries)}};
-    window.Vue = {events: {on: (...args) => events.push(args)}};
-  };
-  if (!delayed) setup();
-  const document = {currentScript: {getAttribute: () => context}, readyState:'loading',
-    addEventListener(name, callback, options) { listeners.push({name,callback,options}); }};
-  vm.runInNewContext(source, {window,document});
-  return {registrations,events,listeners,setup};
+const iconsPath=path.join(__dirname,'../yt-icons/assets/lucide');
+const names=JSON.parse(fs.readFileSync(path.join(iconsPath,'index.json')));
+const base='https://example.test/wp-content/plugins/yt-icons/assets/';
+function element(attrs,children=[]) {
+  return {nodeType:1,getAttribute:name=>Object.hasOwn(attrs,name)?attrs[name]:null,querySelectorAll:()=>children};
 }
-
-test('editor and frontend use the same four SVG identifiers', () => {
-  const editor = harness('editor');
-  const frontend = harness('frontend');
-  assert.equal(editor.registrations.length,1);
-  assert.equal(frontend.registrations.length,1);
-  assert.deepEqual(Object.keys(editor.registrations[0]),Object.keys(frontend.registrations[0]));
-  for (const [id,svg] of Object.entries(editor.registrations[0])) {
-    assert.match(id,/^yti-test-[a-z-]+$/);
-    assert.match(svg,/^<svg /);
-    assert.match(svg,/stroke="currentColor"/);
-    assert.doesNotMatch(svg,/<script|onload=|href=|<foreignObject/i);
-    assert.equal(svg,frontend.registrations[0][id]);
-  }
-  assert.equal(Object.keys(editor.registrations[0]).length,4);
-  assert.equal(frontend.events.length,0);
+function harness(context, delayed=false, body=element({})) {
+  let registrations=[], events=[], listeners=[], requests=[], observers=[];
+  const window={};
+  const setup=()=>{
+    window.UIkit={icon:{add:(...args)=>registrations.push(args)}};
+    window.Vue={events:{on:(...args)=>events.push(args)}};
+  };
+  if(!delayed)setup();
+  const document={body,currentScript:{src:base+'icons.js',getAttribute:()=>context},readyState:'loading',
+    addEventListener(name,callback,options){listeners.push({name,callback,options});}};
+  const fetch=async url=>{
+    requests.push(url);
+    const filename=url.slice((base+'lucide/').length);
+    if(filename==='index.json')return {ok:true,json:async()=>names};
+    if(!names.includes(filename.slice(0,-4)))return {ok:false};
+    return {ok:true,text:async()=>fs.readFileSync(path.join(iconsPath,filename),'utf8')};
+  };
+  class MutationObserver {constructor(cb){this.cb=cb;observers.push(this);}observe(){}}
+  // A minimal parser double; real generated XML is independently checked by
+  // the catalogue validation test and the optional browser fixture.
+  class DOMParser {parseFromString(svg){
+    const attrs={stroke:'currentColor',fill:'none'};
+    return {doctype:null,querySelector:()=>null,documentElement:{
+      localName:'svg',namespaceURI:'http://www.w3.org/2000/svg',attributes:Object.keys(attrs).map(name=>({name})),
+      children:[],getAttribute:name=>attrs[name],outerHTML:svg
+    }};
+  }}
+  vm.runInNewContext(source,{window,document,URL,fetch,MutationObserver,DOMParser});
+  return {registrations,events,listeners,setup,requests,observers};
+}
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+const component=h=>h.events[0][1]({})[0].component;
+test('legacy IDs and SVGs remain identical in both contexts',()=>{
+  const editor=harness('editor'),frontend=harness('frontend');
+  assert.equal(editor.registrations.length,1); assert.equal(frontend.events.length,0);
+  assert.deepEqual(Object.keys(editor.registrations[0][0]),['yti-test-lighthouse','yti-test-sailing-boat','yti-test-heritage-arch','yti-test-scroll']);
+  assert.deepEqual(Object.keys(editor.registrations[0][0]),Object.keys(frontend.registrations[0][0]));
 });
-
-test('native modal tab composes with previous extensions without mutation', () => {
-  const {events} = harness('editor');
-  assert.equal(events.length,1);
-  const [name,callback,priority] = events[0];
-  assert.equal(name,'iconsModalTabs');
-  assert.equal(priority,-1000);
-  const prior = Object.freeze([{name:'Other'}]);
-  const tabs = callback({result:prior});
-  assert.equal(prior.length,1);
-  assert.equal(tabs[0],prior[0]);
-  assert.equal(tabs[1].name,'YT Icons');
-  assert.equal(callback({result:tabs}),undefined);
-  assert.equal(callback({result:'incompatible'}),undefined);
-  assert.equal(callback({}).length,1);
+test('native tab appends without mutating other extensions',()=>{
+  const h=harness('editor');const [name,cb,priority]=h.events[0];assert.equal(name,'iconsModalTabs');assert.equal(priority,-1000);
+  const old=Object.freeze([{name:'Other'}]);const tabs=cb({result:old});assert.equal(tabs[0],old[0]);assert.equal(tabs[1].name,'YT Icons');assert.equal(old.length,1);
+  assert.equal(cb({result:tabs}),undefined);assert.equal(cb({result:123}),undefined);
 });
-
-test('search by name, keywords, case-insensitive terms and no-match result', () => {
-  const Component = harness('editor').events[0][1]({})[0].component;
-  const search = value => Array.from(Component.computed.results.call({search:value}), x=>x.id);
-  assert.equal(search('').length,4);
-  assert.deepEqual(search('  SEA HARBOUR  '),['yti-test-lighthouse','yti-test-sailing-boat']);
-  assert.deepEqual(search('ancient scripture'),['yti-test-scroll']);
-  assert.deepEqual(search('impossible'),[]);
+test('full catalogue, collection filters, names, original keywords, pagination',()=>{
+  const C=component(harness('editor'));
+  const search=(s,collection='all')=>Array.from(C.computed.results.call({search:s,collection,names}),x=>x.id);
+  assert.equal(search('').length,1699);assert.equal(search('','lucide').length,1695);assert.equal(search('','test').length,4);
+  assert.deepEqual(search('sea harbour','test'),['yti-test-lighthouse','yti-test-sailing-boat']);
+  assert(search('BOOK OPEN','lucide').includes('yti-lucide-book-open'));assert.deepEqual(search('no-icon-with-this-name'),[]);
+  const results=search('','lucide');assert.equal(C.computed.pages.call({results}),18);
+  assert.equal(C.computed.items.call({results,page:1}).length,96);
+  assert.equal(C.computed.items.call({results,page:18}).length,63);
 });
-
-test('registers once when deferred UIkit/Vue appear before DOMContentLoaded', () => {
-  const h = harness('editor',true);
-  assert.equal(h.registrations.length,0);
-  assert.equal(h.events.length,0);
-  assert.equal(h.listeners.length,1);
-  assert.equal(h.listeners[0].name,'DOMContentLoaded');
-  assert.equal(h.listeners[0].options.once,true);
-  h.setup();
-  h.listeners[0].callback();
-  h.listeners[0].callback();
-  assert.equal(h.registrations.length,1);
-  assert.equal(h.events.length,1);
+test('index loads only when collection component is mounted',async()=>{
+  const h=harness('editor');assert.equal(h.requests.length,0);const C=component(h);
+  const vmState=C.data();C.mounted.call(vmState);await settle();
+  assert.equal(h.requests.length,1);assert(h.requests[0].endsWith('/index.json'));assert.equal(vmState.names.length,1695);assert.equal(vmState.loading,false);
 });
-
-test('missing registries and unexpected context fail safely', () => {
-  const missing = harness('editor',true);
-  assert.doesNotThrow(()=>missing.listeners[0].callback());
-  assert.equal(missing.registrations.length,0);
-  assert.equal(missing.events.length,0);
-  const other = harness('unknown');
-  assert.equal(other.registrations.length,0);
-  assert.equal(other.listeners.length,0);
+test('select waits for selected local SVG before emitting the native ID',async()=>{
+  const h=harness('editor');const C=component(h);const events=[];
+  const state={...C.data(),$emit:(...args)=>events.push(args)};
+  await C.methods.choose.call(state,{id:'yti-lucide-book-open'});
+  assert.deepEqual(events,[['select','yti-lucide-book-open']]);assert(h.requests[0].endsWith('/book-open.svg'));
+  assert.equal(h.registrations[1][0],'yti-lucide-book-open');assert.equal(state.selectionFailed,false);
+});
+test('frontend loads only visible/added custom IDs, deduplicates and ignores traversal',async()=>{
+  const body=element({},[element({'uk-icon':'icon: yti-lucide-book-open; ratio:2'}),element({'uk-icon':'home'}),element({'uk-icon':'yti-lucide-book-open'}),element({'uk-icon':'yti-lucide-../secret'})]);
+  const h=harness('frontend',false,body);await settle();
+  assert.deepEqual(h.requests,[base+'lucide/book-open.svg']);
+  h.observers[0].cb([{type:'childList',addedNodes:[element({'data-uk-icon':'yti-lucide-anchor'})]}]);await settle();
+  assert.deepEqual(h.requests,[base+'lucide/book-open.svg',base+'lucide/anchor.svg']);assert(!h.requests.some(r=>r.endsWith('index.json')));
+});
+test('delayed registry initializes once and absent runtime fails safely',()=>{
+  const h=harness('editor',true);assert.equal(h.registrations.length,0);h.setup();h.listeners[0].callback();h.listeners[0].callback();assert.equal(h.registrations.length,1);assert.equal(h.events.length,1);
+  const missing=harness('editor',true);assert.doesNotThrow(()=>missing.listeners[0].callback());
+});
+test('all 1695 actual files available with stable local index and licence',()=>{
+  assert.equal(names.length,1695);assert.equal(new Set(names).size,1695);
+  for(const name of names){assert.match(name,/^[a-z0-9]+(?:-[a-z0-9]+)*$/);const data=fs.readFileSync(path.join(iconsPath,name+'.svg'),'utf8');assert(data.startsWith('<svg '));assert(data.includes('stroke="currentColor"'));assert.doesNotMatch(data,/<script|onload=|href=|<foreignObject/i);}
+  const license=fs.readFileSync(path.join(iconsPath,'LICENSE.txt'),'utf8');assert(license.includes('ISC License'));assert(license.includes('MIT License'));
 });

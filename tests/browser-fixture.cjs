@@ -14,6 +14,7 @@ const files = {
   '/vue.js': path.join(theme, 'assets/admin/js/vue.js'),
   '/icons.js': path.join(__dirname, '../yt-icons/assets/icons.js')
 };
+const iconDir=path.join(__dirname,'../yt-icons/assets/lucide');
 const editor = `<!doctype html><html><head>
 <script defer src="/uikit.js"></script><script defer src="/uikit-icons.js"></script>
 <script type="module">
@@ -31,7 +32,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   new Vue({render(h){return h(tab.component,{on:{select:id=>document.body.dataset.selected=id}})}}).$mount('#fixture');
 });
 </script><script src="/icons.js" data-yti-context="editor"></script></head><body><main id="fixture"></main></body></html>`;
-const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><script src="/uikit-icons.js"></script><script src="/icons.js" data-yti-context="frontend"></script></head><body><span id="custom" style="color:rgb(120,30,40)" uk-icon="icon: yti-test-lighthouse; ratio:2"></span><span id="native" uk-icon="home"></span></body></html>`;
+const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><script src="/uikit-icons.js"></script><script src="/icons.js" data-yti-context="frontend"></script></head><body><span id="custom" style="color:rgb(120,30,40)" uk-icon="icon: yti-lucide-book-open; ratio:2"></span><span id="native" uk-icon="home"></span></body></html>`;
 
 (async()=>{
   let browser;
@@ -39,6 +40,11 @@ const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><s
     if(files[req.url]){
       res.writeHead(200,{'Content-Type':'text/javascript'});
       return res.end(fs.readFileSync(files[req.url]));
+    }
+    if(/^\/lucide\/(?:[a-z0-9-]+\.svg|index\.json)$/.test(req.url)) {
+      const p=path.join(iconDir,path.basename(req.url));
+      if(!fs.existsSync(p)){res.writeHead(404);return res.end();}
+      res.writeHead(200,{'Content-Type':p.endsWith('.svg')?'image/svg+xml':'application/json'});return res.end(fs.readFileSync(p));
     }
     if(req.url==='/favicon.ico'){res.writeHead(204);return res.end();}
     res.writeHead(200,{'Content-Type':'text/html'});res.end(req.url==='/editor'?editor:frontend);
@@ -51,12 +57,11 @@ const frontend = `<!doctype html><html><head><script src="/uikit.js"></script><s
     const errors=[];
     page.on('pageerror',error=>errors.push(String(error)));
     await page.goto(base+'/editor');
-    await page.getByRole('button',{name:'Select Lighthouse'}).locator('svg').waitFor();
-    assert.equal(await page.getByRole('button').count(),4);
-    await page.getByRole('searchbox').fill('sea harbour');
-    assert.equal(await page.getByRole('button').count(),2);
-    await page.getByRole('button',{name:'Select Lighthouse'}).click();
-    assert.equal(await page.locator('body').getAttribute('data-selected'),'yti-test-lighthouse');
+    await page.getByText('1699 icons').waitFor();
+    assert.equal(await page.getByRole('button',{name:'Select Lighthouse'}).count(),1);
+    await page.getByRole('searchbox').fill('book open');
+    await page.getByRole('button',{name:'Select book open',exact:true}).click();
+    await page.waitForFunction(()=>document.body.dataset.selected==='yti-lucide-book-open');
     await page.getByRole('searchbox').fill('impossible');
     assert.equal(await page.getByText('No matching icons.').count(),1);
     await page.goto(base+'/frontend');
